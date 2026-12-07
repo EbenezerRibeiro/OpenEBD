@@ -1,0 +1,24 @@
+{
+  "name": "openebd-app",
+  "version": "0.1.0",
+  "description": "OpenEBD - App de revistas biblicas (Tauri + Vite + Tailwind)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": ["openebd", "revistas", "biblicas", "tauri"],
+  "license": "MIT",
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
