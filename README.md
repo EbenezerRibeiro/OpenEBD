@@ -1,88 +1,114 @@
 <div align="center">
   <img src="./public/icon-512.png" alt="Logo OpenEBD" width="96" height="96" />
-  <h1>OpenEBD</h1>
+  <h1>OpenEBD v1.0</h1>
   <p>
-    <strong>Sistema completo, gratuito, open source e 100% offline-first para gestão da Escola Bíblica Dominical (EBD)</strong>
+    <strong>Sistema completo, gratuito, open source e local-first para gestão da Escola Bíblica Dominical (EBD)</strong>
   </p>
   <p>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/licença-MIT-1E3A8A?style=flat-square" alt="Licença MIT" /></a>
-    <img src="https://img.shields.io/badge/Tauri-v2-059669?style=flat-square" alt="Tauri v2" />
-    <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-1E3A8A?style=flat-square" alt="React 19 + TypeScript" />
-    <img src="https://img.shields.io/badge/Plataformas-Windows%20.exe%20%7C%20Android%20.apk%20%7C%20PWA-D97706?style=flat-square" alt="Plataformas" />
+    <a href="https://github.com/EbenezerRibeiro/OpenEBD/releases/latest">
+      <img src="https://img.shields.io/github/v/release/EbenezerRibeiro/OpenEBD?label=Baixar%20%C3%9Altima%20Vers%C3%A3o&color=0058BC&style=for-the-badge" alt="Baixar Última Versão" />
+    </a>
+  </p>
+  <p>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-0058BC?style=flat-square" alt="Licença MIT" /></a>
+    <img src="https://img.shields.io/badge/Tauri-v2-1B873F?style=flat-square" alt="Tauri v2" />
+    <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-0058BC?style=flat-square" alt="React 19 + TypeScript" />
+    <img src="https://img.shields.io/badge/Plataformas-Windows%20.exe%20%7C%20Android%20.apk%20%7C%20PWA-A65600?style=flat-square" alt="Plataformas" />
   </p>
 </div>
 
 ---
 
+## Baixar o OpenEBD (Windows & Android)
+
+Não precisa saber programar nem compilar nada! Basta acessar a página de **Releases** e baixar o instalador do seu dispositivo:
+
+👉 **[CLIQUE AQUI PARA BAIXAR A VERSÃO MAIS RECENTE (Releases)](https://github.com/EbenezerRibeiro/OpenEBD/releases/latest)**
+
+| Plataforma | Arquivo na Release | Como instalar |
+| :--- | :--- | :--- |
+| **Windows (PC / Notebook)** | `OpenEBD_*_x64-setup.exe` | Baixe e dê duplo clique para instalar. |
+| **Android (Celular / Tablet)** | `*-signed.apk` (ou `*-debug.apk`) | Baixe no celular, abra o arquivo e permita *"Instalar apps desconhecidos"*. |
+
+---
+
 ## Por que o OpenEBD?
 
-Igrejas locais precisam gerenciar muito mais do que pedidos de revistas: no domingo, professores fazem chamada em papel, secretários perdem o controle de quem já pagou ou recebeu a revista, visitantes somem sem acompanhamento e a compra do próximo trimestre acaba sendo feita "no escuro".
+Igrejas locais precisam gerenciar muito mais do que pedidos de revistas: no domingo, professores fazem chamada em papel, secretários perdem o controle de quem já pagou ou recebeu a revista, visitantes somem sem acompanhamento e o dinheiro das revistas acaba misturado com as ofertas.
 
-O **OpenEBD** resolve o ciclo inteiro da Escola Bíblica Dominical sem servidor, sem mensalidade e sem depender de internet dentro do templo:
+O **OpenEBD** resolve o ciclo inteiro da Escola Bíblica Dominical com interface minimalista **Apple HIG + Linear** (com **Modo Claro e Modo Escuro**), **100% gratuito e sem mensalidade**:
 
-- **100% Local-First:** Grava instantaneamente em **SQLite nativo** (`sqlite:openebd.db`) no Windows e Android, com fallback automático para **IndexedDB (`Dexie.js`)** no navegador/PWA.
-- **Custo Zero de Infraestrutura:** Sem login pago nem backend obrigatório. Comunicação direta via links universais do WhatsApp (`wa.me`) e sincronização sem conflitos entre celulares de professores e o PC da secretaria.
-- **Mesma base para Desktop, Mobile e Web:** Compilado via **Tauri v2** para **Windows (`.exe`)**, **Android (`.apk`)** e **Web/PWA**.
-
----
-
-## Funcionalidades Completas
-
-### 1. Cadastro Único & Vínculo Familiar
-- Cadastro centralizado de **Classes**, **Alunos**, **Professores** e **Visitantes** (`PessoasPage`).
-- **Vínculo de Responsável Financeiro:** Dependentes (ex.: esposa e filhos) frequentam suas próprias turmas na chamada de domingo, mas ao pedir revistas tudo cai automaticamente na conta do responsável familiar (`NovoPedidoPage`).
-
-### 2. Chamada de Domingo Mobile-First & Inteligência de Dados
-- **Chamada em 1 toque (`ChamadaPage`):** Marcação rápida de **Presente**, **Trouxe Bíblia**, **Trouxe Revista**, **Oferta da Turma** e **Falta Justificada** (com motivo rápido: *Doente*, *Viagem*, *Trabalho*, *Missão*, *Outro*).
-- **Cruzamento Inteligente com Revistas:** Se um aluno pediu revista e ainda não recebeu, a tela de chamada exibe um alerta âmbar (`Entregar revista pendente`) com botão de baixa imediata.
-- **Visitantes:** Cadastro rápido no domingo com sugestão automática de conversão para aluno regular após 2+ presenças.
-- **Alerta de Evasão:** Identifica alunos com 3+ faltas não justificadas seguidas e oferece botão direto de WhatsApp (`"Sentimos sua falta na EBD!"`).
-- **Relatório Dominical Consolidado (Superintendente):** Fecha automaticamente matriculados, presentes, justificados, ausentes, visitantes, Bíblias, revistas e oferta total do dia — pronto para copiar e enviar no grupo dos professores.
-
-### 3. Gestão de Revistas, Pedidos e Catálogo Padrão CBAD
-- **Catálogo Padrão CBAD (33 itens):** Tabela pré-carregada com revistas de *Adultos*, *Jovens*, *Juvenis*, *Adolescentes*, *Pré-Adolescentes*, *Juniores*, *Primário*, *Jardim da Infância*, *Maternal*, *Berçário*, *Discipulado*, *Caderneta de Chamada* e *Relatório Geral*.
-- **Controle Flexível:** Adicione itens customizados, edite custo e repasse direto na linha ou desabilite opções (`Ativa / Inativa`) sem apagar o histórico.
-- **Operação de Domingo (`DashboardPage` + `OrderDrawer`):** Busca instantânea, filtros rápidos (*Pendentes*, *Parciais*, *Não Entregues*, *Tardios*, *Cancelados*), edição de itens/quantidades e dados do responsável, baixa parcial por revista, pagamento em 1 toque (**PIX**, **Dinheiro**, **Parcial**, **Subsidiado**, **Cancelado**) e **3 botões de WhatsApp** (*Confirmação*, *Cobrança PIX* e *Chegaram!*) com registro da última mensagem enviada.
-
-### 4. Ciclo Trimestral, Termômetro Real e Prestação de Contas
-- **Cronograma de 3 Datas-Chave:** *Data Limite de Pedido*, *Previsão de Chegada* e *1ª Aula*, com contagem regressiva no topo (oculta ao marcar o trimestre como **Finalizado**).
-- **Trimestres Anteriores & Virada Inteligente:** Cadastre trimestres históricos ou crie o próximo trimestre clonando catálogo e importando famílias recorrentes (zerando pagamento e entrega).
-- **Compra Consolidada com Termômetro Real (`FinanceiroPage`):** Agrupa pedidos por classe/edição + margem de segurança (`+X extras`), exibe ao lado **matriculados vs. média de presença** do trimestre e aplica o **% de desconto da editora**.
-- **Prestação de Contas (Bate-Caixa):** Compara Custo da Editora (bruto e líquido), Recebido via PIX, Recebido em Dinheiro, Pendente, Subsidiado, Saldo Líquido e **Ofertas de Domingo** — pronto para copiar no WhatsApp ou imprimir/salvar PDF.
-
-### 5. Sincronização sem Conflitos (UUID v4 + LWW) & Página Pública QR Code
-- **Regra de Ouro no Banco:** Todos os registros utilizam **UUID v4** (`crypto.randomUUID()`), `updatedAt` e soft delete (`deletedAt`).
-- **Micro-Pacotes de Domingo:** Professores exportam/compartilham a chamada do dia (`chamada-YYYY-MM-DD.json`) e a secretaria importa/mescla no PC por *Last-Write-Wins* sem duplicar nem sobrescrever outros dados.
-- **BYOB Opcional:** Espaço reservado em configurações para informar credenciais próprias do Supabase caso a igreja queira sincronização em nuvem no futuro.
-- **Página Pública Leve (`public.html`):** Build isolado (~5 kB gzip) para hospedar no GitHub Pages/Vercel e gerar QR Code na igreja: o membro escolhe as revistas da família e envia o pedido pronto para o WhatsApp da secretaria.
+- **Local-First Híbrido:** Funciona 100% offline gravando em **SQLite nativo** (`sqlite:openebd.db`) no Windows e Android (e IndexedDB/Dexie na Web).
+- **Backup Automático no Google Drive:** Login em 1 clique com **OAuth 2.0 PKCE** salvando na pasta oculta do app (`drive.appdata`), com backup silencioso automático e restauração direta na tela de configuração inicial.
+- **Sincronização Multi-Dispositivo (Turso):** Conecte um banco gratuito **Turso (libSQL)** (que não hiberna após 7 dias) e sincronize secretaria e professores sem conflitos via *Last-Write-Wins* (UUID v4).
+- **Convite de Equipe em 10 segundos (QR Code / WhatsApp):** A secretaria gera um convite com nome, cargo e classe do professor; ele abre o app, toca em *"Entrar com Convite"* e já cai direto na turma dele — sem configurar nada.
 
 ---
 
-## Como Gerar / Baixar o `.exe` (Windows) e `.apk` (Android)
+## Funcionalidades Completas (v1.0.0)
 
-O repositório já possui pipeline automatizado no GitHub Actions em [build.yml](.github/workflows/build.yml):
+### 1. Configuração Inicial Guiada, Perfis & Isolamento por Classe
+- **Assistente em 3 passos** no primeiro uso (Igreja/PIX/PINs → 1º Trimestre → Classes + Catálogo Padrão CBAD em 1 clique), com atalhos para **Entrar com Convite**, **Restaurar do Google Drive** ou testar com dados de exemplo.
+- **3 Perfis de Acesso com PIN opcional (4 dígitos):**
+  - **Pedir Revistas:** modo simplificado para alunos/famílias.
+  - **Área do Professor:** trava a visão na **classe específica do professor** (alunos, chamada, alertas e sincronização), ocultando áreas financeiras e configurações globais.
+  - **Secretaria & Gestão:** acesso completo com **Cockpit Pastoral (Visão Geral)**.
+- **Modo Claro e Modo Escuro:** acompanha automaticamente o tema do sistema com botão de alternância rápida (Sol/Lua).
 
-1. A cada `push` ou `workflow_dispatch`, o GitHub Actions executa:
-   - **`test-and-web`:** `npm run typecheck`, `npm run test` e `npm run build` (publica `openebd-web-dist`).
-   - **`build-windows`:** gera o instalador NSIS em `openebd-windows-exe` (`.exe`).
-   - **`build-android`:** inicializa o projeto Android do Tauri, aplica a logo oficial e compila o APK em `openebd-android-apk` (`.apk`).
-2. Basta acessar a aba **Actions** do repositório no GitHub, abrir a execução mais recente e baixar os artefatos em **Artifacts**.
+### 2. Cockpit Pastoral (Visão Geral)
+- 4 indicadores principais: **Presença Média**, **Alunos & Visitantes**, **Revistas Entregues** e **Caixa Consolidado** (Revistas + Geral).
+- **Central de Atenção Pastoral:** lista acionável com pendências de pagamento/entrega, visitantes recorrentes (2+ presenças) prontos para matricular em 1 toque e alertas de evasão (3+ faltas seguidas sem justificativa) com botão de carinho no WhatsApp.
+- **Frequência por Classe:** barras visuais de presença média por turma.
+
+### 3. Chamada de Domingo & Cadastro Único Familiar
+- **Cadastro Único (`PessoasPage`):** Classes, Alunos, Professores e Visitantes com **vínculo de Responsável Financeiro** (dependentes fazem chamada na própria turma, mas os pedidos caem na conta da família).
+- **Chamada em 1 toque (`ChamadaPage`):** Presente, Bíblia, Revista, Oferta da Turma e **Falta Justificada** (*Doente, Viagem, Trabalho, Missão, Outro*).
+- **Cruzamento Inteligente com Revistas:** alerta na chamada quando o aluno tem revista pendente de entrega, com baixa imediata.
+- **Relatório Dominical Consolidado:** resumo pronto para copiar e enviar no grupo dos professores/superintendente.
+
+### 4. Livraria, Catálogo CBAD & Finanças com 2 Caixas Separados
+- **Catálogo Padrão CBAD (33 itens):** pré-carregado com switch *Ativa/Inativa* e suporte a itens customizados.
+- **Pedidos & `OrderDrawer`:** busca Spotlight, filtros rápidos (*Pendentes, Parciais, Não Entregues, Tardios, Cancelados*), edição de itens/quantidades, pagamento em 1 toque (**PIX, Dinheiro, Parcial, Subsidiado, Cancelado**) e **3 templates de WhatsApp** (*Confirmação, Cobrança PIX, Chegaram!*).
+- **Compra Consolidada com Termômetro Real:** agrupa pedidos + margem de extras + desconto da editora (%) ao lado da média real de presença de cada classe.
+- **Livro Caixa com 2 Fundos Separados (`FinanceiroPage`):**
+  - **Caixa de Revistas (Fundo Editorial):** separa custo da editora, pagamentos, pendentes, subsidiados e entradas/saídas extras de revistas (doações, frete, repasse).
+  - **Caixa Geral da EBD (Ofertas & Atividades):** separa ofertas dominicais + outras entradas − despesas gerais (lanche, papelaria, brindes).
+  - **Total Consolidado na Secretaria:** soma dos dois caixas + cópia pronta da **Prestação de Contas para WhatsApp** e impressão/PDF.
+
+### 5. Equipe, Nuvem & Backup (`BackupPage`)
+- Organizado em 3 abas limpas (**Equipe**, **Nuvem**, **Cópia & Chamada**):
+  - **Equipe:** geração de QR Code offline + link WhatsApp (`openebd://convite?data=...`) e lista de membros.
+  - **Nuvem:** **Google Drive** (OAuth 2.0 PKCE + backup silencioso + verificação automática a cada 48h) e **Turso (libSQL)** com auto-migração (`_schema_version`) e merge LWW.
+  - **Cópia & Chamada:** recepção de chamada offline via WhatsApp, cópia de segurança local e **Página Pública de Pedidos** (`public.html` leve para QR Code).
+
+---
+
+## Como Publicar Novas Versões (GitHub Releases Automáticas)
+
+O pipeline em [.github/workflows/build.yml](.github/workflows/build.yml) gera e publica automaticamente a Release oficial (com `.exe` Windows + `.apk` Android assinado) sempre que uma tag `v*` é enviada:
+
+```bash
+git tag -a v1.0.1 -m "OpenEBD v1.0.1"
+git push origin v1.0.1
+```
+
+Em poucos minutos, os instaladores aparecem automaticamente em **[Releases](https://github.com/EbenezerRibeiro/OpenEBD/releases/latest)** marcados como versão mais recente (*Latest*).
 
 ---
 
 ## Desenvolvimento Local
 
 ### Pré-requisitos
-- **Node.js 20+** e **npm**
-- *(Opcional, apenas para compilar binários nativos localmente)* **Rust** (`rustup`), **Android SDK/NDK** (para `.apk`) e **Visual Studio Build Tools / WebView2** (para `.exe`)
+- **Node.js 22+** e **npm**
+- *(Opcional, apenas para build nativo local)* **Rust** (`rustup`), **Android SDK/NDK** e **Visual Studio Build Tools / WebView2**
 
 ### Comandos
 
 ```bash
 npm install          # Instala dependências
-npm run dev          # Inicia servidor Vite em http://localhost:5173
+npm run dev          # Inicia servidor local em http://localhost:5173
 npm run typecheck    # Verificação estrita TypeScript (tsc --noEmit)
-npm run test         # Executa suíte Vitest (regras de negócio, chamada e sync LWW)
+npm run test         # Executa suíte Vitest (16 testes: regras, 2 caixas, chamada, sync LWW, Turso, PKCE)
 npm run build        # Typecheck + build de produção em dist/
 ```
 
@@ -97,20 +123,23 @@ OpenEBD/
 ├── public/                     # Manifesto PWA e ícone 512x512
 ├── src/
 │   ├── domain/
-│   │   ├── types.ts            # Modelos tipados (schema v4)
-│   │   ├── business.ts         # Pedidos, catálogo CBAD, financeiro, trimestres e migração
+│   │   ├── types.ts            # Modelos tipados (schema v4, 2 caixas, equipe)
+│   │   ├── business.ts         # Pedidos, catálogo CBAD, financeiro 2 caixas, trimestres
 │   │   ├── attendance.ts       # Chamada, falta justificada, evasão, visitantes e relatório
-│   │   └── sync.ts             # Mesclagem LWW por UUID v4 e micro-pacotes de domingo
+│   │   ├── sync.ts             # Mesclagem LWW por UUID v4 e micro-pacotes
+│   │   ├── turso.ts            # Cliente HTTP Turso (libSQL) + auto-migração
+│   │   ├── googleDrive.ts      # OAuth 2.0 PKCE + backup appDataFolder
+│   │   └── invite.ts           # Convites de equipe (QR Code + openebd://convite)
 │   ├── storage/db.ts           # Persistência SQLite (Tauri) + Dexie/IndexedDB (Web)
-│   ├── utils/platform.ts       # Opener nativo (wa.me), share/download e clipboard
-│   ├── context/AppContext.tsx  # Estado global + dados de exemplo completos
-│   ├── components/             # AppShell, OrderDrawer, CatalogoManager
-│   ├── pages/                  # Dashboard, NovoPedido, Chamada, Pessoas, Financeiro, Config, Backup
+│   ├── utils/                  # platform.ts (opener/share) e theme.ts (Claro/Escuro)
+│   ├── context/AppContext.tsx  # Estado global + backup silencioso/periódico 48h
+│   ├── components/             # AppShell, OrderDrawer, CatalogoManager, InviteAcceptModal
+│   ├── pages/                  # InitialSetup, WelcomeProfile, Overview, Dashboard, NovoPedido, Chamada, Pessoas, Financeiro, Configuracao, Backup
 │   └── public/main.tsx         # Entrada leve da página pública
-├── src-tauri/                  # Backend Rust Tauri v2 (SQLite, Opener, ícones Windows/Android)
+├── src-tauri/                  # Backend Rust Tauri v2 (SQLite, Opener, Deep Link openebd://)
 ├── tests/                      # Testes unitários Vitest
-├── docs/adr/                   # Architecture Decision Records (ADRs)
-└── .github/workflows/build.yml # CI/CD automático para Web, Windows (.exe) e Android (.apk)
+├── docs/adr/                   # Architecture Decision Records (ADR-001 a ADR-004)
+└── .github/workflows/build.yml # CI/CD automático (Web, Windows .exe, Android .apk e GitHub Release)
 ```
 
 ---

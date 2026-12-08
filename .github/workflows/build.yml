@@ -163,6 +163,7 @@ jobs:
         with:
           generate_release_notes: true
           prerelease: false
+          make_latest: true
           files: |
             release-assets/windows/*.exe
             release-assets/android/**/*.apk
