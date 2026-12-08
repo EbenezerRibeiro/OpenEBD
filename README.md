@@ -1,91 +1,68 @@
-# OpenEBD - App de Revistas Bíblicas
+# OpenEBD — Gestão Local-First de Revistas e Chamada EBD
 
-App desktop (Tauri v2) + Vite + TypeScript + Tailwind CSS + Vitest.
+Aplicativo gratuito, open source (licença MIT) e **100% offline-first** para gestão de pedidos de revistas, chamada dominical, finanças e entregas da Escola Bíblica Dominical (EBD), focado em igrejas locais.
 
-## Stack
+Compilado a partir da mesma base para **Windows (`.exe`)**, **Android (`.apk`)** e **Web/PWA**.
 
-- **Tauri v2** — wrapper desktop nativo (Windows/Android futuro)
-- **Vite** — build e dev server
-- **TypeScript** — tipagem estática
-- **Tailwind CSS v4** — utilitários CSS via npm (sem CDN)
-- **Vitest** — testes unitários
+---
 
-## Estrutura
+## Stack Tecnológica
 
-```
-OpenEBD-app/
-├── index.html              # Entry HTML
-├── package.json            # Deps + scripts
-├── vite.config.ts          # Vite + Tailwind plugin
-├── tauri.conf.json         # Config Tauri v2
+- **App Multiplataforma:** Tauri v2 (`@tauri-apps/cli`, `plugin-sql`, `plugin-opener`)
+- **Frontend:** React 19 + TypeScript + Tailwind CSS v4 (`@tailwindcss/vite`) + Lucide Icons
+- **Banco Local Offline:** SQLite nativo (`sqlite:openebd.db`) no `.exe`/`.apk` com fallback automático para IndexedDB (`Dexie.js`) no navegador
+- **Empacotamento & Testes:** Vite 8 + Vitest
+- **CI/CD:** GitHub Actions ([build.yml](.github/workflows/build.yml)) gerando automaticamente builds Web, Windows `.exe` e Android `.apk`
+
+---
+
+## Funcionalidades Principais
+
+1. **Pedidos & Operação de Domingo (`DashboardPage` + `OrderDrawer`):**
+   - KPIs de revistas, custo vs. arrecadado e entregas, busca instantânea e filtros (`Todos`, `Pendentes`, `Parciais`, `Não Entregues`, `Tardios`, `Cancelados`).
+   - Gaveta rápida com alteração de dados do responsável, **edição de itens/quantidades**, baixa parcial por revista, pagamento em 1 toque (`PIX`, `Dinheiro`, `Parcial`, `Subsidiado`, `Cancelado`) e **3 botões de WhatsApp** (`Confirmação`, `Cobrança PIX`, `Chegaram!`).
+2. **Cadastro Único & Vínculo Familiar (`PessoasPage` + `NovoPedidoPage`):**
+   - Cadastro de classes e pessoas (`aluno`, `professor`, `visitante`) com **Responsável Financeiro**, preenchendo automaticamente WhatsApp e revistas da família em novos pedidos.
+3. **Chamada de Domingo & Inteligência (`ChamadaPage`):**
+   - Marcação em 1 toque (*Presente*, *Bíblia*, *Revista*), oferta da turma, alerta de entrega de revista pendente direto na chamada, registro rápido de visitantes (sugerindo matrícula após 2+ presenças), alerta de evasão (3+ faltas seguidas com botão WhatsApp) e **Relatório Dominical Consolidado** copiável.
+4. **Compra Consolidada & Prestação de Contas (`FinanceiroPage`):**
+   - Agrupamento por classe/edição com **Termômetro Real de Presença** (matriculados × média), margem de segurança (`+X extras`), **desconto da editora (%)**, cópia da lista da editora e **Prestação de Contas (Bate-Caixa)** copiável para WhatsApp ou impressão/PDF.
+5. **Trimestres & Catálogo Padrão CBAD (`ConfiguracaoPage` + `CatalogoManager`):**
+   - Cronograma com 3 datas-chave + alerta regressivo (oculto em trimestres finalizados), cadastro de trimestres anteriores/históricos, **Virada de Trimestre Inteligente** e **Catálogo Padrão CBAD (33 itens)** com opção de desabilitar itens sem apagar o histórico.
+6. **Sincronização LWW, Backup & Página Pública (`BackupPage` + `public.html`):**
+   - IDs **UUID v4** + `updatedAt` + soft delete (`deletedAt`) para mesclar micro-pacotes de chamada de domingo (`.json`) sem conflitos.
+   - Exportação/compartilhamento compatível com Android, configuração opcional **BYOB (Supabase)** e página pública estática leve (`public.html`) para pedidos via QR Code.
+
+---
+
+## Estrutura do Projeto
+
+```text
+OpenEBD/
+├── index.html                  # Entrada do App principal
+├── public.html                 # Entrada isolada da Página Pública (QR Code)
+├── public/                     # Manifesto PWA e ícone 512px
 ├── src/
-│   ├── main.ts             # Entry point JS/TS
-│   ├── main.css            # Tailwind CSS entry
-│   ├── lib/                # Módulos de lógica
-│   │   ├── core-data.js    # Estado, CRUD, cálculos, export/import
-│   │   ├── app.js          # App principal, re-exports, render placeholders
-│   │   ├── logo-config.js  # Logo da igreja
-│   │   └── google-drive-backup.js  # Backup Drive (mocks, zero rede)
-│   ├── views/              # Telas HTML (Leo)
-│   └── components/         # Componentes reutilizáveis (Leo)
-├── tests/                  # Testes Vitest
-└── README.md
+│   ├── domain/                 # Tipos, regras de negócio, chamada e sync LWW
+│   ├── storage/                # Persistência SQLite (Tauri) + Dexie (Web)
+│   ├── utils/                  # Helpers multiplataforma (opener, share, clipboard)
+│   ├── context/                # Estado global e dados de exemplo
+│   ├── components/             # AppShell, OrderDrawer, CatalogoManager
+│   ├── pages/                  # Telas principais (Dashboard, Chamada, Pessoas, etc.)
+│   └── public/                 # App leve da página pública
+├── src-tauri/                  # Backend Rust Tauri v2 (Windows + Android)
+├── tests/                      # Suítes Vitest (regras de negócio, chamada e sync)
+└── .github/workflows/build.yml # Pipeline Windows (.exe) e Android (.apk)
 ```
 
-## Comandos
+---
+
+## Comandos Locais
 
 ```bash
-npm install        # Instala dependências
-npm run dev        # Dev server Vite
-npm run build      # Build para produção
-npm run test       # Vitest (todos os testes)
-npm run test:watch # Vitest em watch mode
-npm run tauri dev  # Dev Tauri (requer Rust toolchain)
-npm run tauri build # Build nativo (requer Rust toolchain)
+npm install          # Instala dependências
+npm run dev          # Servidor local Vite (http://localhost:5173)
+npm run typecheck    # Validação estrita TypeScript (tsc --noEmit)
+npm run test         # Testes unitários Vitest
+npm run build        # Typecheck + build de produção (dist/)
 ```
-
-## Módulos (src/lib/)
-
-### core-data.js
-- `loadState()` — carrega estado do localStorage
-- `saveState(state)` — salva estado no localStorage
-- `subscribe(fn)` — subscribe a mudanças de estado
-- `novoTrimestre(nome, ano, numero, chavePix, dataLimite, chegada, primeiraAula)` — cria trimestre
-- `novaPessoa(nome, classe, papel, preferencia, telefone)` — cria pessoa
-- `novoCatalogo(trimestreId, classe, edicao, custoEditora, valorAluno)` — cria item de catálogo
-- `novoPedido(responsavelId, telefonesResponsavel, itens, margemSeguranca)` — cria pedido
-- `calcularTotais(state)` — calcula KPIs financeiros
-- `exportJSON(state)` — serializa estado para JSON
-- `importJSON(text, estadoAtual)` — desserializa e faz merge
-
-### app.js
-- `init()` — inicializa estado
-- `save()` — persiste estado atual
-- `getState()` — retorna estado atual
-- `getTrimestreAtivoId(state)` — helper para ID do trimestre ativo
-- `renderAll()` e `render*()` — placeholders para views do Leo
-
-### logo-config.js
-- `openebdLogo()` — retorna path do logo
-- `setNomeIgreja(nome)` / `getNomeIgreja()` — nome da igreja
-- `getLogoSource()` — fonte do logo
-
-### google-drive-backup.js
-- Classe `GoogleDriveBackup` — backup no Drive (versão mock para testes, zero rede)
-- `init()` — inicializa
-- `connect()` / `disconnect()` — conexão OAuth (mock)
-- `uploadBackup(state)` / `downloadBackup()` — sync (mock)
-
-## Testes
-
-Cobertura:
-- `calcularTotais` — zeros, pedido pago, pendente+subsidiado
-- `novoPedido` — criação com margemSeguranca, múltiplos itens
-- `exportJSON`/`importJSON` — roundtrip, JSON inválido
-- `loadState`/`saveState` — localStorage mock, estado vazio, dados corrompidos
-
-## Notas
-
-- **Rust toolchain** não está instalado no host (Kai vai instalar). Scaffold frontend está pronto; build nativo (`tauri build`) aguarda Rust.
-- Fonte canônica preservada em `/home/bene/OpenBot/OpenEBD` (intacta).
-- Sem commit/push — Kai fará após QA.

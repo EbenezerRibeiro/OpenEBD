@@ -1,0 +1,29 @@
+# Índice de Architecture Decision Records (ADRs) — OpenEBD
+
+[meta]
+project = "OpenEBD"
+updated = "2026-12-07"
+
+[[adr]]
+id = "ADR-001"
+title = "Arquitetura Base Tauri v2, Governança e Direção Desktop + APK"
+status = "accepted"
+date = "2026-12-07"
+file = "docs/adr/ADR-001.md"
+tags = ["architecture", "tauri", "desktop", "android", "governance"]
+
+[[adr]]
+id = "ADR-002"
+title = "Migração para React + TypeScript SPA, Storage Híbrido (SQLite/Dexie) e Página Pública Isolada"
+status = "accepted"
+date = "2026-12-07"
+file = "docs/adr/ADR-002.md"
+tags = ["react", "typescript", "sqlite", "dexie", "spa", "public-page"]
+
+[[adr]]
+id = "ADR-003"
+title = "Cadastro Único, Chamada de Domingo, Inteligência de Dados e Sincronização UUID/LWW"
+status = "accepted"
+date = "2026-12-07"
+file = "docs/adr/ADR-003.md"
+tags = ["attendance", "sync", "uuid", "lww", "families", "financial"]

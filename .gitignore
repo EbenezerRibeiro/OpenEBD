@@ -6,3 +6,7 @@ src-tauri/target/
 *.env
 *.bak
 .DS_Store
+stitch_openebd_order_dashboard/
+EBD revistas1/
+.context
+.cursor

@@ -1,0 +1,17 @@
+{
+  "name": "OpenEBD — Gestão de Revistas EBD",
+  "short_name": "OpenEBD",
+  "description": "Aplicativo gratuito, open source e local-first para gestão de pedidos, finanças, chamada e entregas da Escola Bíblica Dominical.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FAF8FF",
+  "theme_color": "#1E3A8A",
+  "icons": [
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

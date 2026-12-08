@@ -1,24 +1,42 @@
 {
   "name": "openebd-app",
-  "version": "0.1.0",
-  "description": "OpenEBD - App de revistas biblicas (Tauri + Vite + Tailwind)",
+  "version": "0.2.0",
+  "description": "OpenEBD - Gestão local-first de revistas bíblicas (Tauri v2 + React + TypeScript)",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
   },
-  "keywords": ["openebd", "revistas", "biblicas", "tauri"],
+  "keywords": [
+    "openebd",
+    "revistas",
+    "biblicas",
+    "tauri",
+    "ebd"
+  ],
   "license": "MIT",
+  "dependencies": {
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "@tauri-apps/plugin-sql": "^2.3.1",
+    "dexie": "^4.3.0",
+    "lucide-react": "^1.17.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/cli": "^2.13.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.33",
+    "@vitejs/plugin-react": "^6.0.1",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.1",
+    "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }
 }

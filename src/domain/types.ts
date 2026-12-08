@@ -1,0 +1,259 @@
+export type FormaPagamento = 'PIX' | 'Dinheiro' | 'Subsidiado';
+export type StatusPagamento = 'Pendente' | 'Parcial' | 'Pago' | 'Subsidiado' | 'Cancelado';
+export type EdicaoRevista = string;
+export const EDICOES_SUGERIDAS = [
+  'Aluno',
+  'Mestre',
+  'Gigante Aluno',
+  'Gigante Mestre',
+  'Capa Dura Mestre',
+  'Livro de Apoio',
+  'Visual',
+  'Material',
+] as const;
+export type WhatsappMsgTipo = 'confirmacao' | 'cobranca' | 'chegada';
+export type PapelPessoa = 'aluno' | 'professor' | 'visitante';
+
+export interface ConfigIgreja {
+  nome: string;
+  chavePix: string;
+  whatsappSecretaria: string;
+}
+
+export interface Trimestre {
+  id: string;
+  nome: string;
+  ano: number;
+  numero: number;
+  dataLimitePedido: string; // YYYY-MM-DD
+  dataPrevisaoChegada: string; // YYYY-MM-DD
+  dataInicioAulas: string; // YYYY-MM-DD
+  descontoEditoraPercent?: number;
+  ativo: boolean;
+  finalizado?: boolean;
+  createdAt: string;
+  updatedAt?: string;
+  deletedAt?: string | null;
+}
+
+export interface ClasseEBD {
+  id: string;
+  nome: string;
+  faixaEtaria?: string;
+  professorResponsavel?: string;
+  ativo: boolean;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+}
+
+export interface Pessoa {
+  id: string;
+  nome: string;
+  whatsapp: string;
+  classeId: string;
+  papel: PapelPessoa;
+  responsavelFinanceiroId?: string;
+  ativo: boolean;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+}
+
+export interface CatalogoItem {
+  id: string;
+  trimestreId: string;
+  classeId?: string;
+  classe: string;
+  edicao: EdicaoRevista;
+  precoCusto: number;
+  precoVenda: number;
+  ativo: boolean;
+  createdAt: string;
+  updatedAt?: string;
+  deletedAt?: string | null;
+}
+
+export interface PedidoItem {
+  id: string;
+  catalogoId: string;
+  classe: string;
+  edicao: EdicaoRevista;
+  quantidade: number;
+  precoCustoUnitario: number;
+  precoVendaUnitario: number;
+  pessoaId?: string;
+  paraQuem?: string;
+  entregue: boolean;
+}
+
+export interface Pedido {
+  id: string;
+  trimestreId: string;
+  responsavelId?: string;
+  responsavelNome: string;
+  responsavelWhatsapp: string;
+  formaPagamento: FormaPagamento;
+  statusPagamento: StatusPagamento;
+  valorPago?: number;
+  itens: PedidoItem[];
+  tardio: boolean;
+  observacao?: string;
+  ultimaMensagemEm?: string;
+  ultimaMensagemTipo?: WhatsappMsgTipo;
+  criadoEm: string;
+  atualizadoEm: string;
+  deletedAt?: string | null;
+}
+
+export interface ChamadaRegistro {
+  id: string;
+  trimestreId: string;
+  dataDomingo: string; // YYYY-MM-DD
+  classeId: string;
+  pessoaId: string;
+  presente: boolean;
+  trouxeBiblia: boolean;
+  trouxeRevista: boolean;
+  justificado?: boolean;
+  justificativa?: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+}
+
+export interface OfertaDomingo {
+  id: string;
+  trimestreId: string;
+  dataDomingo: string; // YYYY-MM-DD
+  classeId: string;
+  valor: number;
+  updatedAt: string;
+  deletedAt?: string | null;
+}
+
+export interface ByobSyncConfig {
+  provider: 'none' | 'supabase';
+  url: string;
+  anonKey: string;
+  lastSyncAt?: string;
+}
+
+export interface AppState {
+  schemaVersion: number;
+  updatedAt: string;
+  igreja: ConfigIgreja;
+  trimestres: Trimestre[];
+  classes: ClasseEBD[];
+  pessoas: Pessoa[];
+  catalogo: CatalogoItem[];
+  pedidos: Pedido[];
+  chamadas: ChamadaRegistro[];
+  ofertas: OfertaDomingo[];
+  margemSeguranca: number;
+  byobSync?: ByobSyncConfig;
+}
+
+export interface TotaisFinanceiros {
+  totalRevistas: number;
+  entregues: number;
+  custoEditoraBruto: number;
+  descontoEditoraPercent: number;
+  custoEditora: number;
+  arrecadadoTotal: number;
+  arrecadadoPix: number;
+  arrecadadoDinheiro: number;
+  pendente: number;
+  subsidiado: number;
+  saldoLiquido: number;
+  ofertasTotal: number;
+}
+
+export interface ResumoCompraItem {
+  catalogoId: string;
+  classe: string;
+  edicao: EdicaoRevista;
+  quantidadePedida: number;
+  extras: number;
+  quantidadeTotal: number;
+  precoCustoUnitario: number;
+  custoTotal: number;
+}
+
+export interface RevistaPendenteEntrega {
+  pedidoId: string;
+  itemId: string;
+  responsavelNome: string;
+  classe: string;
+  edicao: string;
+  quantidade: number;
+  paraQuem?: string;
+}
+
+export interface TermometroClasse {
+  classeNome: string;
+  matriculados: number;
+  domingosRegistrados: number;
+  mediaPresenca: number;
+}
+
+export interface AlertaEvasao {
+  pessoa: Pessoa;
+  classeNome: string;
+  faltasConsecutivas: number;
+  whatsappEfetivo: string;
+  responsavelNome?: string;
+}
+
+export interface VisitanteConversao {
+  pessoa: Pessoa;
+  classeNome: string;
+  presencas: number;
+}
+
+export interface RelatorioClasseDomingo {
+  classeId: string;
+  classeNome: string;
+  matriculados: number;
+  presentes: number;
+  justificados: number;
+  ausentes: number;
+  visitantes: number;
+  biblias: number;
+  revistas: number;
+  oferta: number;
+}
+
+export interface RelatorioDominical {
+  dataDomingo: string;
+  totalMatriculados: number;
+  presentes: number;
+  justificados: number;
+  ausentes: number;
+  visitantesPresentes: number;
+  percentualPresenca: number;
+  biblias: number;
+  revistas: number;
+  ofertasTotal: number;
+  porClasse: RelatorioClasseDomingo[];
+}
+
+export interface MicroPacoteEntrega {
+  pedidoId: string;
+  itemId: string;
+  entregue: boolean;
+  atualizadoEm: string;
+}
+
+export interface MicroPacoteDomingo {
+  tipo: 'openebd-micro-pacote';
+  schemaVersion: number;
+  exportadoEm: string;
+  trimestreId: string;
+  dataDomingo: string;
+  classeId?: string;
+  classes: ClasseEBD[];
+  pessoas: Pessoa[];
+  chamadas: ChamadaRegistro[];
+  ofertas: OfertaDomingo[];
+  entregas: MicroPacoteEntrega[];
+}

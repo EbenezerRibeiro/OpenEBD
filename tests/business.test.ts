@@ -1,0 +1,326 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CATALOGO_PADRAO_CBAD,
+  agruparCompraLivraria,
+  buildWhatsAppUrl,
+  calcularTotais,
+  calcularValorPedido,
+  createEmptyState,
+  criarCatalogoItem,
+  criarPedido,
+  criarTrimestre,
+  diasAteDataLimite,
+  exportJSON,
+  gerarCatalogoPadrao,
+  gerarMensagemWhatsApp,
+  gerarTextoCompraLivraria,
+  gerarTextoPrestacaoContas,
+  importJSON,
+  isCatalogoAtivo,
+  isPedidoTardio,
+  isPedidoTotalmenteEntregue,
+  virarTrimestre,
+} from '../src/domain/business.ts';
+
+function buildFixture() {
+  const state = createEmptyState();
+  state.igreja = {
+    nome: 'Igreja Central',
+    chavePix: 'pix@igrejacentral.org',
+    whatsappSecretaria: '11999990000',
+  };
+
+  const tri = criarTrimestre({
+    nome: '1º Trimestre 2027',
+    ano: 2027,
+    numero: 1,
+    dataLimitePedido: '2026-12-20',
+    dataPrevisaoChegada: '2027-01-03',
+    dataInicioAulas: '2027-01-10',
+    ativo: true,
+  });
+
+  const catAdultos = criarCatalogoItem({
+    trimestreId: tri.id,
+    classe: 'Adultos',
+    edicao: 'Aluno',
+    precoCusto: 10,
+    precoVenda: 15,
+  });
+  const catJovens = criarCatalogoItem({
+    trimestreId: tri.id,
+    classe: 'Jovens',
+    edicao: 'Professor',
+    precoCusto: 14,
+    precoVenda: 20,
+  });
+
+  state.trimestres.push(tri);
+  state.catalogo.push(catAdultos, catJovens);
+
+  return { state, tri, catAdultos, catJovens };
+}
+
+describe('OpenEBD Domain Business Rules', () => {
+  it('calcula totais separando PIX, Dinheiro, Pendente, Subsidiado e Entregas', () => {
+    const { state, tri, catAdultos, catJovens } = buildFixture();
+
+    const p1 = criarPedido({
+      trimestre: tri,
+      responsavelNome: 'Maria Silva',
+      responsavelWhatsapp: '(11) 98888-1111',
+      formaPagamento: 'PIX',
+      statusPagamento: 'Pago',
+      itens: [{ catalogo: catAdultos, quantidade: 2, paraQuem: 'Maria e João' }],
+      criadoEm: '2026-12-10T10:00:00.000Z',
+    });
+    p1.itens[0]!.entregue = true;
+
+    const p2 = criarPedido({
+      trimestre: tri,
+      responsavelNome: 'Carlos Souza',
+      responsavelWhatsapp: '11977772222',
+      formaPagamento: 'Dinheiro',
+      statusPagamento: 'Pago',
+      itens: [{ catalogo: catJovens, quantidade: 1 }],
+      criadoEm: '2026-12-10T10:00:00.000Z',
+    });
+
+    const p3 = criarPedido({
+      trimestre: tri,
+      responsavelNome: 'Ana Costa',
+      responsavelWhatsapp: '11966663333',
+      formaPagamento: 'Subsidiado',
+      itens: [{ catalogo: catAdultos, quantidade: 1 }],
+      criadoEm: '2026-12-10T10:00:00.000Z',
+    });
+
+    const p4 = criarPedido({
+      trimestre: tri,
+      responsavelNome: 'Pedro Lima',
+      responsavelWhatsapp: '11955554444',
+      formaPagamento: 'PIX',
+      statusPagamento: 'Pendente',
+      itens: [{ catalogo: catAdultos, quantidade: 1 }],
+      criadoEm: '2026-12-10T10:00:00.000Z',
+    });
+
+    state.pedidos.push(p1, p2, p3, p4);
+
+    const totais = calcularTotais(state, tri.id);
+    expect(totais.totalRevistas).toBe(5);
+    expect(totais.entregues).toBe(2);
+    expect(totais.custoEditora).toBe(4 * 10 + 1 * 14); // 54
+    expect(totais.arrecadadoPix).toBe(30); // 2 * 15
+    expect(totais.arrecadadoDinheiro).toBe(20); // 1 * 20
+    expect(totais.arrecadadoTotal).toBe(50);
+    expect(totais.pendente).toBe(15);
+    expect(totais.subsidiado).toBe(15);
+    expect(totais.saldoLiquido).toBe(-4);
+    expect(calcularValorPedido(p1)).toBe(30);
+    expect(isPedidoTotalmenteEntregue(p1)).toBe(true);
+    expect(isPedidoTotalmenteEntregue(p2)).toBe(false);
+  });
+
+  it('marca pedido como tardio após dataLimitePedido e calcula dias restantes', () => {
+    expect(isPedidoTardio('2026-12-21T08:00:00.000Z', '2026-12-20')).toBe(true);
+    expect(isPedidoTardio('2026-12-20T12:00:00.000Z', '2026-12-20')).toBe(false);
+
+    const dias = diasAteDataLimite('2026-12-20', new Date(2026, 11, 15));
+    expect(dias).toBe(5);
+  });
+
+  it('agrupa compra consolidada com margem de segurança e gera texto WhatsApp', () => {
+    const { state, tri, catAdultos, catJovens } = buildFixture();
+    state.pedidos.push(
+      criarPedido({
+        trimestre: tri,
+        responsavelNome: 'Família A',
+        responsavelWhatsapp: '11999991111',
+        formaPagamento: 'PIX',
+        itens: [
+          { catalogo: catAdultos, quantidade: 3 },
+          { catalogo: catJovens, quantidade: 1 },
+        ],
+        criadoEm: '2026-12-10T10:00:00.000Z',
+      }),
+    );
+
+    const compra = agruparCompraLivraria(state, tri.id, 2);
+    expect(compra).toHaveLength(2);
+    expect(compra[0]!.quantidadePedida).toBe(3);
+    expect(compra[0]!.quantidadeTotal).toBe(5);
+    expect(compra[0]!.custoTotal).toBe(50);
+
+    const texto = gerarTextoCompraLivraria(tri.nome, state.igreja.nome, compra);
+    expect(texto).toContain('Adultos (Aluno): *5x*');
+    expect(texto).toContain('3 pedidos + 2 extras');
+  });
+
+  it('executa virada de trimestre clonando catálogo e zerando pagamento/entrega dos pedidos', () => {
+    const { state, tri, catAdultos } = buildFixture();
+    const ped = criarPedido({
+      trimestre: tri,
+      responsavelNome: 'João Recorrente',
+      responsavelWhatsapp: '11944445555',
+      formaPagamento: 'PIX',
+      statusPagamento: 'Pago',
+      itens: [{ catalogo: catAdultos, quantidade: 2 }],
+      criadoEm: '2026-12-10T10:00:00.000Z',
+    });
+    ped.itens[0]!.entregue = true;
+    state.pedidos.push(ped);
+
+    const novoState = virarTrimestre(
+      state,
+      {
+        nome: '2º Trimestre 2027',
+        ano: 2027,
+        numero: 2,
+        dataLimitePedido: '2027-03-20',
+        dataPrevisaoChegada: '2027-04-01',
+        dataInicioAulas: '2027-04-04',
+      },
+      {
+        origemTrimestreId: tri.id,
+        clonarCatalogo: true,
+        importarPedidosRecorrentes: true,
+      },
+    );
+
+    expect(novoState.trimestres).toHaveLength(2);
+    expect(novoState.trimestres.find((t) => t.id === tri.id)?.ativo).toBe(false);
+    const triNovo = novoState.trimestres.find((t) => t.ativo);
+    expect(triNovo?.nome).toBe('2º Trimestre 2027');
+
+    const pedidosNovos = novoState.pedidos.filter((p) => p.trimestreId === triNovo?.id);
+    expect(pedidosNovos).toHaveLength(1);
+    expect(pedidosNovos[0]!.statusPagamento).toBe('Pendente');
+    expect(pedidosNovos[0]!.itens[0]!.entregue).toBe(false);
+  });
+
+  it('gera mensagens de WhatsApp e URL wa.me válidas', () => {
+    const { state, tri, catAdultos } = buildFixture();
+    const ped = criarPedido({
+      trimestre: tri,
+      responsavelNome: 'Lucas',
+      responsavelWhatsapp: '(11) 91234-5678',
+      formaPagamento: 'PIX',
+      itens: [{ catalogo: catAdultos, quantidade: 1 }],
+      criadoEm: '2026-12-10T10:00:00.000Z',
+    });
+
+    const msg = gerarMensagemWhatsApp('cobranca', ped, tri, state.igreja);
+    expect(msg).toContain('pix@igrejacentral.org');
+    expect(msg).toContain('20/12/2026');
+
+    const url = buildWhatsAppUrl(ped.responsavelWhatsapp, msg);
+    expect(url.startsWith('https://wa.me/5511912345678?text=')).toBe(true);
+  });
+
+  it('faz roundtrip de exportJSON e importJSON com validação', () => {
+    const { state } = buildFixture();
+    const raw = exportJSON(state);
+    const res = importJSON(raw);
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.state.igreja.nome).toBe('Igreja Central');
+      expect(res.state.trimestres).toHaveLength(1);
+    }
+
+    const invalid = importJSON('{"foo": "bar"}');
+    expect(invalid.success).toBe(false);
+  });
+
+  it('permite inserir trimestre anterior sem desativar o trimestre atual', () => {
+    const { state, tri } = buildFixture();
+    const atualizado = virarTrimestre(
+      state,
+      {
+        nome: '4º Trimestre 2026',
+        ano: 2026,
+        numero: 4,
+        dataLimitePedido: '2026-09-20',
+        dataPrevisaoChegada: '2026-10-01',
+        dataInicioAulas: '2026-10-04',
+      },
+      {
+        origemTrimestreId: tri.id,
+        clonarCatalogo: true,
+        importarPedidosRecorrentes: false,
+        ativarNovo: false,
+      },
+    );
+
+    expect(atualizado.trimestres).toHaveLength(2);
+    expect(atualizado.trimestres.find((t) => t.id === tri.id)?.ativo).toBe(true);
+    expect(atualizado.trimestres.find((t) => t.nome === '4º Trimestre 2026')?.ativo).toBe(false);
+  });
+
+  it('gera catálogo padrão CBAD com 33 itens sem duplicar e respeita flag ativo', () => {
+    const tri = criarTrimestre({
+      nome: '1º Trimestre 2027',
+      ano: 2027,
+      numero: 1,
+      dataLimitePedido: '2026-12-20',
+      dataPrevisaoChegada: '2027-01-03',
+      dataInicioAulas: '2027-01-10',
+      ativo: true,
+    });
+
+    const itens = gerarCatalogoPadrao(tri.id);
+    expect(itens).toHaveLength(CATALOGO_PADRAO_CBAD.length);
+    expect(itens).toHaveLength(33);
+    expect(itens.every((i) => isCatalogoAtivo(i))).toBe(true);
+
+    const repetidos = gerarCatalogoPadrao(tri.id, itens);
+    expect(repetidos).toHaveLength(0);
+
+    itens[0]!.ativo = false;
+    expect(isCatalogoAtivo(itens[0]!)).toBe(false);
+  });
+
+  it('gera UUID v4 válido e suporta pagamento Parcial, Cancelado e desconto da editora', () => {
+    const { state, tri, catAdultos } = buildFixture();
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    expect(tri.id).toMatch(uuidRegex);
+
+    tri.descontoEditoraPercent = 20;
+
+    const pedParcial = criarPedido({
+      trimestre: tri,
+      responsavelNome: 'Marcos',
+      responsavelWhatsapp: '11911112222',
+      formaPagamento: 'PIX',
+      statusPagamento: 'Parcial',
+      valorPago: 10,
+      itens: [{ catalogo: catAdultos, quantidade: 2 }], // venda 30, custo bruto 20
+      criadoEm: '2026-12-10T10:00:00.000Z',
+    });
+
+    const pedCancelado = criarPedido({
+      trimestre: tri,
+      responsavelNome: 'Cancelado',
+      responsavelWhatsapp: '11933334444',
+      formaPagamento: 'PIX',
+      statusPagamento: 'Cancelado',
+      itens: [{ catalogo: catAdultos, quantidade: 5 }],
+      criadoEm: '2026-12-10T10:00:00.000Z',
+    });
+
+    state.pedidos.push(pedParcial, pedCancelado);
+
+    const totais = calcularTotais(state, tri.id);
+    expect(totais.totalRevistas).toBe(2); // cancelado ignorado
+    expect(totais.custoEditoraBruto).toBe(20);
+    expect(totais.custoEditora).toBe(16); // 20% desconto aplicado
+    expect(totais.arrecadadoPix).toBe(10);
+    expect(totais.pendente).toBe(20);
+    expect(agruparCompraLivraria(state, tri.id, 0)[0]!.quantidadePedida).toBe(2);
+
+    const textoContas = gerarTextoPrestacaoContas(totais, tri.nome, state.igreja.nome);
+    expect(textoContas).toContain('Prestação de Contas EBD');
+    expect(textoContas).toContain('Custo Editora (-20%)');
+    expect(textoContas).toContain('R$ 16,00');
+  });
+});

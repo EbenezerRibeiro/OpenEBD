@@ -1,0 +1,99 @@
+name: Build OpenEBD (Web, Windows .exe, Android .apk)
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  test-and-web:
+    name: Testes & Build Web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openebd-web-dist
+          path: dist/
+
+  build-windows:
+    name: Build Windows (.exe)
+    needs: test-and-web
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+      - run: npx tauri icon src/assets/openebd_logo.png
+      - run: npx tauri build --bundles nsis
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openebd-windows-exe
+          path: src-tauri/target/release/bundle/nsis/*.exe
+
+  build-android:
+    name: Build Android (.apk)
+    needs: test-and-web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Instalar Android NDK e Build Tools
+        run: |
+          sdkmanager --install "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> $GITHUB_ENV
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+      - run: npx tauri android init --ci
+      - run: npx tauri icon src/assets/openebd_logo.png
+      - run: npx tauri android build --apk --debug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openebd-android-apk
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
