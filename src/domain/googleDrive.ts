@@ -83,12 +83,14 @@ export function getDefaultRedirectUri(): string {
     return env.VITE_GOOGLE_REDIRECT_URI.trim();
   }
   if (isTauriRuntime()) {
-    return isAndroidRuntime() ? 'dev.openebd.app:/oauth2redirect' : 'openebd://auth/callback';
+    return isAndroidRuntime()
+      ? 'dev.openebd.app:/oauth2redirect'
+      : 'http://127.0.0.1/callback (automático)';
   }
   if (typeof window !== 'undefined') {
     return `${window.location.origin}${window.location.pathname}`;
   }
-  return 'openebd://auth/callback';
+  return 'http://127.0.0.1/callback';
 }
 
 export function loadGoogleDriveAuth(): GoogleDriveAuthState | null {
@@ -133,7 +135,15 @@ export async function montarUrlLoginGoogleDrive(
       'Client ID do Google Cloud não configurado. Informe nas variáveis de build ou nas opções avançadas.',
     );
   }
-  const redirectUri = (redirectUriOverride || getDefaultRedirectUri()).trim();
+  let redirectUri = (redirectUriOverride || '').trim();
+  if (!redirectUri) {
+    if (isTauriRuntime() && !isAndroidRuntime()) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      redirectUri = await invoke<string>('start_oauth_loopback');
+    } else {
+      redirectUri = getDefaultRedirectUri();
+    }
+  }
   const { codeVerifier, codeChallenge, state } = await gerarPkcePair();
 
   const pending: PkcePendingSession = {

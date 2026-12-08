@@ -162,7 +162,19 @@ function MainRouter() {
 
     if (!isTauriRuntime()) return;
 
-    let unlisten: (() => void) | undefined;
+    let unlistenDeepLink: (() => void) | undefined;
+    let unlistenOAuth: (() => void) | undefined;
+
+    void import('@tauri-apps/api/event')
+      .then(async ({ listen }) => {
+        unlistenOAuth = await listen<string>('oauth-callback', (event) => {
+          void processarUrlExterna(event.payload);
+        });
+      })
+      .catch(() => {
+        // Evento indisponível fora do Tauri
+      });
+
     void import('@tauri-apps/plugin-deep-link')
       .then(async ({ getCurrent, onOpenUrl }) => {
         const initial = await getCurrent();
@@ -171,7 +183,7 @@ function MainRouter() {
             await processarUrlExterna(u);
           }
         }
-        unlisten = await onOpenUrl((urls) => {
+        unlistenDeepLink = await onOpenUrl((urls) => {
           for (const u of urls) {
             void processarUrlExterna(u);
           }
@@ -182,7 +194,8 @@ function MainRouter() {
       });
 
     return () => {
-      if (unlisten) unlisten();
+      if (unlistenDeepLink) unlistenDeepLink();
+      if (unlistenOAuth) unlistenOAuth();
     };
   }, [handleAcceptInvite, updateState]);
 
