@@ -22,8 +22,10 @@ import { useApp } from '../context/AppContext.tsx';
 
 export function PessoasPage({
   onPedirRevistas,
+  lockedClasseId,
 }: {
   onPedirRevistas: (pessoaId: string) => void;
+  lockedClasseId?: string | null;
 }) {
   const { state, updateState } = useApp();
 
@@ -33,13 +35,13 @@ export function PessoasPage({
 
   // Pessoas
   const [busca, setBusca] = useState('');
-  const [filtroClasseId, setFiltroClasseId] = useState('todas');
+  const [filtroClasseId, setFiltroClasseId] = useState(lockedClasseId || 'todas');
   const [filtroPapel, setFiltroPapel] = useState<'todos' | PapelPessoa>('todos');
 
   const [editandoPessoa, setEditandoPessoa] = useState<Pessoa | null>(null);
   const [nome, setNome] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const [classeId, setClasseId] = useState('');
+  const [classeId, setClasseId] = useState(lockedClasseId || '');
   const [papel, setPapel] = useState<PapelPessoa>('aluno');
   const [responsavelFinanceiroId, setResponsavelFinanceiroId] = useState('');
 
@@ -53,17 +55,22 @@ export function PessoasPage({
     [state.pessoas],
   );
 
+  const classeTravadaNome = lockedClasseId
+    ? classesAtivas.find((c) => c.id === lockedClasseId)?.nome
+    : undefined;
+
   const pessoasFiltradas = useMemo(() => {
     const q = busca.trim().toLowerCase();
+    const classeEfetiva = lockedClasseId || filtroClasseId;
     return pessoasAtivas
       .filter((p) => {
-        if (filtroClasseId !== 'todas' && p.classeId !== filtroClasseId) return false;
+        if (classeEfetiva !== 'todas' && p.classeId !== classeEfetiva) return false;
         if (filtroPapel !== 'todos' && p.papel !== filtroPapel) return false;
         if (!q) return true;
         return p.nome.toLowerCase().includes(q) || p.whatsapp.includes(q);
       })
       .sort((a, b) => a.nome.localeCompare(b.nome));
-  }, [pessoasAtivas, busca, filtroClasseId, filtroPapel]);
+  }, [pessoasAtivas, busca, filtroClasseId, lockedClasseId, filtroPapel]);
 
   const carregarClassesPadrao = async () => {
     await updateState((prev) => {
@@ -108,7 +115,7 @@ export function PessoasPage({
 
   const salvarPessoa = async (e: React.FormEvent) => {
     e.preventDefault();
-    const targetClasseId = classeId || classesAtivas[0]?.id || '';
+    const targetClasseId = lockedClasseId || classeId || classesAtivas[0]?.id || '';
     if (!nome.trim() || !targetClasseId) return;
 
     const agora = new Date().toISOString();
@@ -156,83 +163,91 @@ export function PessoasPage({
   };
 
   return (
-    <div className="flex flex-col gap-gutter-xl">
-      {/* Gestão de Classes */}
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h1 className="font-display text-display-md-mobile md:text-display-lg text-on-surface">
+          {classeTravadaNome ? `Alunos · ${classeTravadaNome}` : 'Pessoas & Classes'}
+        </h1>
+        {!lockedClasseId && (
+          <button
+            type="button"
+            onClick={() => void carregarClassesPadrao()}
+            className="min-h-10 px-4 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-md inline-flex items-center gap-2 hover:bg-surface-container transition-colors self-start sm:self-auto"
+          >
+            <ListPlus className="w-4 h-4 text-primary" /> Carregar classes padrão CBAD
+          </button>
+        )}
+      </header>
+
+      {/* Gestão de Classes (apenas Secretaria) */}
+      {!lockedClasseId && (
+        <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4">
           <div>
             <h2 className="font-headline text-headline-md text-on-surface">
               Classes da EBD
             </h2>
-            <p className="font-body text-label-md text-on-surface-variant">
+            <p className="font-body text-body-sm text-on-surface-variant">
               Cadastre as turmas para organizar a chamada de domingo e o termômetro de compra.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void carregarClassesPadrao()}
-            className="min-h-11 px-gutter-md rounded border border-primary text-primary font-label text-label-md inline-flex items-center gap-gutter-xs hover:bg-primary-container/30 shrink-0"
+
+          <form
+            onSubmit={adicionarClasse}
+            className="grid grid-cols-1 sm:grid-cols-12 gap-gutter-sm items-end"
           >
-            <ListPlus className="w-4 h-4" /> Carregar Classes Padrão CBAD
-          </button>
-        </div>
+            <div className="sm:col-span-5">
+              <label className="block font-label text-label-sm mb-1">Nome da Classe *</label>
+              <input
+                type="text"
+                required
+                value={novaClasseNome}
+                onChange={(e) => setNovaClasseNome(e.target.value)}
+                placeholder="Ex.: Adultos - Sala 01"
+                className="w-full min-h-11 px-gutter-sm rounded border border-outline-variant bg-surface-container-lowest"
+              />
+            </div>
+            <div className="sm:col-span-5">
+              <label className="block font-label text-label-sm mb-1">Professor Responsável</label>
+              <input
+                type="text"
+                value={novaClasseProf}
+                onChange={(e) => setNovaClasseProf(e.target.value)}
+                placeholder="Opcional"
+                className="w-full min-h-11 px-gutter-sm rounded border border-outline-variant bg-surface-container-lowest"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <button
+                type="submit"
+                className="w-full min-h-11 px-gutter-md rounded bg-primary text-on-primary font-label text-label-md inline-flex items-center justify-center gap-1"
+              >
+                <Plus className="w-4 h-4" /> Criar
+              </button>
+            </div>
+          </form>
 
-        <form
-          onSubmit={adicionarClasse}
-          className="grid grid-cols-1 sm:grid-cols-12 gap-gutter-sm items-end"
-        >
-          <div className="sm:col-span-5">
-            <label className="block font-label text-label-sm mb-1">Nome da Classe *</label>
-            <input
-              type="text"
-              required
-              value={novaClasseNome}
-              onChange={(e) => setNovaClasseNome(e.target.value)}
-              placeholder="Ex.: Adultos - Sala 01"
-              className="w-full min-h-11 px-gutter-sm rounded border border-outline-variant bg-surface-container-lowest"
-            />
-          </div>
-          <div className="sm:col-span-5">
-            <label className="block font-label text-label-sm mb-1">Professor Responsável</label>
-            <input
-              type="text"
-              value={novaClasseProf}
-              onChange={(e) => setNovaClasseProf(e.target.value)}
-              placeholder="Opcional"
-              className="w-full min-h-11 px-gutter-sm rounded border border-outline-variant bg-surface-container-lowest"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <button
-              type="submit"
-              className="w-full min-h-11 px-gutter-md rounded bg-primary text-on-primary font-label text-label-md inline-flex items-center justify-center gap-1"
-            >
-              <Plus className="w-4 h-4" /> Criar
-            </button>
-          </div>
-        </form>
-
-        {classesAtivas.length > 0 && (
-          <div className="flex flex-wrap gap-gutter-xs">
-            {classesAtivas.map((c) => {
-              const qtd = pessoasAtivas.filter(
-                (p) => p.classeId === c.id && p.papel === 'aluno',
-              ).length;
-              return (
-                <span
-                  key={c.id}
-                  className="px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface"
-                >
-                  {c.nome} <span className="text-on-surface-variant">({qtd} alunos)</span>
-                </span>
-              );
-            })}
-          </div>
-        )}
-      </section>
+          {classesAtivas.length > 0 && (
+            <div className="flex flex-wrap gap-gutter-xs">
+              {classesAtivas.map((c) => {
+                const qtd = pessoasAtivas.filter(
+                  (p) => p.classeId === c.id && p.papel === 'aluno',
+                ).length;
+                return (
+                  <span
+                    key={c.id}
+                    className="px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface"
+                  >
+                    {c.nome} <span className="text-on-surface-variant">({qtd} alunos)</span>
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Cadastro Único (Alunos, Professores, Visitantes + Vínculo Familiar) */}
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4">
         <div className="flex items-center gap-gutter-xs">
           <Users className="w-5 h-5 text-primary" />
           <h2 className="font-headline text-headline-md text-on-surface">
@@ -269,19 +284,25 @@ export function PessoasPage({
 
           <div className="md:col-span-2">
             <label className="block font-label text-label-sm mb-1">Classe *</label>
-            <select
-              required
-              value={classeId || classesAtivas[0]?.id || ''}
-              onChange={(e) => setClasseId(e.target.value)}
-              className="w-full min-h-11 px-gutter-sm rounded border border-outline-variant bg-surface-container-lowest"
-            >
-              {classesAtivas.length === 0 && <option value="">Crie uma classe primeiro</option>}
-              {classesAtivas.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
-            </select>
+            {lockedClasseId ? (
+              <div className="w-full min-h-11 px-gutter-sm rounded border border-outline-variant bg-surface-container flex items-center font-label text-label-md text-on-surface">
+                {classeTravadaNome ?? 'Minha Classe'}
+              </div>
+            ) : (
+              <select
+                required
+                value={classeId || classesAtivas[0]?.id || ''}
+                onChange={(e) => setClasseId(e.target.value)}
+                className="w-full min-h-11 px-gutter-sm rounded border border-outline-variant bg-surface-container-lowest"
+              >
+                {classesAtivas.length === 0 && <option value="">Crie uma classe primeiro</option>}
+                {classesAtivas.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="md:col-span-2">
@@ -350,18 +371,20 @@ export function PessoasPage({
           </div>
 
           <div className="flex flex-wrap gap-gutter-xs">
-            <select
-              value={filtroClasseId}
-              onChange={(e) => setFiltroClasseId(e.target.value)}
-              className="min-h-10 px-3 rounded border border-outline-variant bg-surface-container-lowest font-label text-label-sm"
-            >
-              <option value="todas">Todas as classes</option>
-              {classesAtivas.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
-            </select>
+            {!lockedClasseId && (
+              <select
+                value={filtroClasseId}
+                onChange={(e) => setFiltroClasseId(e.target.value)}
+                className="min-h-10 px-3 rounded border border-outline-variant bg-surface-container-lowest font-label text-label-sm"
+              >
+                <option value="todas">Todas as classes</option>
+                {classesAtivas.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
+            )}
 
             <select
               value={filtroPapel}

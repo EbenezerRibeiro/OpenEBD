@@ -12,6 +12,8 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
   const [nomeIgreja, setNomeIgreja] = useState(state.igreja.nome);
   const [chavePix, setChavePix] = useState(state.igreja.chavePix);
   const [whatsappSec, setWhatsappSec] = useState(state.igreja.whatsappSecretaria);
+  const [pinSecretaria, setPinSecretaria] = useState(state.igreja.pinSecretaria ?? '');
+  const [pinProfessores, setPinProfessores] = useState(state.igreja.pinProfessores ?? '');
   const [salvoIgreja, setSalvoIgreja] = useState(false);
 
   // Novo Trimestre / Virada
@@ -28,14 +30,20 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
 
   const salvarIgreja = async (e: React.FormEvent) => {
     e.preventDefault();
+    const pSec = pinSecretaria.replace(/\D/g, '').slice(0, 4);
+    const pProf = pinProfessores.replace(/\D/g, '').slice(0, 4);
     await updateState((prev) => ({
       ...prev,
       igreja: {
         nome: nomeIgreja.trim() || 'Minha Igreja EBD',
         chavePix: chavePix.trim(),
         whatsappSecretaria: whatsappSec.replace(/\D/g, ''),
+        pinSecretaria: pSec.length === 4 ? pSec : undefined,
+        pinProfessores: pProf.length === 4 ? pProf : undefined,
       },
     }));
+    setPinSecretaria(pSec);
+    setPinProfessores(pProf);
     setSalvoIgreja(true);
     setTimeout(() => setSalvoIgreja(false), 2000);
   };
@@ -133,22 +141,26 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
   };
 
   return (
-    <div className="flex flex-col gap-gutter-xl">
-      {onNavigate && (
-        <div className="flex justify-end lg:hidden">
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h1 className="font-display text-display-md-mobile md:text-display-lg text-on-surface">
+          Catálogo & Ajustes
+        </h1>
+        {onNavigate && (
           <button
             type="button"
             onClick={() => onNavigate('backup')}
-            className="min-h-11 px-gutter-md rounded border border-primary text-primary font-label text-label-md inline-flex items-center gap-gutter-xs"
+            className="min-h-10 px-4 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-md inline-flex items-center gap-2 hover:bg-surface-container transition-colors self-start sm:self-auto md:hidden"
           >
-            <ShieldCheck className="w-4 h-4" /> Backup, Sync & Página Pública
+            <ShieldCheck className="w-4 h-4 text-primary" /> Backup & Sync
           </button>
-        </div>
-      )}
+        )}
+      </header>
+
       {/* Dados da Igreja & PIX */}
       <form
         onSubmit={salvarIgreja}
-        className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md"
+        className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4"
       >
         <div className="flex items-center justify-between flex-wrap gap-gutter-sm">
           <h2 className="font-headline text-headline-md text-on-surface">
@@ -199,6 +211,37 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
           </div>
         </div>
 
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+          <div>
+            <label className="block font-label text-label-md text-on-surface-variant mb-1">
+              PIN da Secretaria (4 dígitos — deixe vazio para desativar)
+            </label>
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              value={pinSecretaria}
+              onChange={(e) => setPinSecretaria(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              placeholder="••••"
+              className="w-full min-h-11 px-gutter-md rounded border border-outline-variant bg-surface-container-lowest font-mono tracking-widest"
+            />
+          </div>
+          <div>
+            <label className="block font-label text-label-md text-on-surface-variant mb-1">
+              PIN dos Professores (4 dígitos — deixe vazio para desativar)
+            </label>
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              value={pinProfessores}
+              onChange={(e) => setPinProfessores(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              placeholder="••••"
+              className="w-full min-h-11 px-gutter-md rounded border border-outline-variant bg-surface-container-lowest font-mono tracking-widest"
+            />
+          </div>
+        </div>
+
         <div className="flex justify-end">
           <button
             type="submit"
@@ -210,7 +253,7 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
       </form>
 
       {/* Trimestre Ativo & Virada */}
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
           <div>
             <h2 className="font-headline text-headline-md text-on-surface">

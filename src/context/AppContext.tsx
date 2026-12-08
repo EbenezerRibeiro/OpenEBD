@@ -1,5 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
+  isNotDeleted,
   createEmptyState,
   createId,
   criarPedido,
@@ -12,6 +13,10 @@ import {
   gerarClassesPadrao,
   getDomingoAtualISO,
 } from '../domain/attendance.ts';
+import {
+  loadGoogleDriveAuth,
+  salvarBackupNoGoogleDrive,
+} from '../domain/googleDrive.ts';
 import type { AppState, Trimestre } from '../domain/types.ts';
 import { loadAppState, saveAppState } from '../storage/db.ts';
 
@@ -28,6 +33,56 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(() => createEmptyState());
   const [loading, setLoading] = useState(true);
+  const driveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const agendarBackupGoogleDrive = useCallback((nextState: AppState) => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (!loadGoogleDriveAuth()) return;
+    if (driveTimerRef.current) clearTimeout(driveTimerRef.current);
+    driveTimerRef.current = setTimeout(() => {
+      void salvarBackupNoGoogleDrive(nextState).then((res) => {
+        if (res.success && typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('openebd:gdrive-updated'));
+        }
+      });
+    }, 4000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (driveTimerRef.current) clearTimeout(driveTimerRef.current);
+    };
+  }, []);
+
+  // Automação silenciosa: ao abrir o app ou voltar a ficar online, verifica se o último backup
+  // no Google Drive tem mais de 48h (~3x/semana) e atualiza automaticamente sem precisar clicar.
+  useEffect(() => {
+    if (loading) return;
+    const temDados = state.trimestres.filter(isNotDeleted).length > 0;
+    if (!temDados) return;
+
+    const verificarBackupPeriodico = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const auth = loadGoogleDriveAuth();
+      if (!auth) return;
+
+      const QUARENTA_OITO_HORAS_MS = 48 * 60 * 60 * 1000;
+      const ultimoMs = auth.lastBackupAt ? Date.parse(auth.lastBackupAt) : 0;
+      const expirado = !Number.isFinite(ultimoMs) || Date.now() - ultimoMs >= QUARENTA_OITO_HORAS_MS;
+
+      if (expirado) {
+        void salvarBackupNoGoogleDrive(state).then((res) => {
+          if (res.success && typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('openebd:gdrive-updated'));
+          }
+        });
+      }
+    };
+
+    verificarBackupPeriodico();
+    window.addEventListener('online', verificarBackupPeriodico);
+    return () => window.removeEventListener('online', verificarBackupPeriodico);
+  }, [loading, state]);
 
   useEffect(() => {
     let mounted = true;
@@ -46,13 +101,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const updateState = useCallback(async (updater: (prev: AppState) => AppState) => {
-    setState((prev) => {
-      const next = updater(prev);
-      void saveAppState(next);
-      return next;
-    });
-  }, []);
+  const updateState = useCallback(
+    async (updater: (prev: AppState) => AppState) => {
+      setState((prev) => {
+        const next = updater(prev);
+        void saveAppState(next);
+        agendarBackupGoogleDrive(next);
+        return next;
+      });
+    },
+    [agendarBackupGoogleDrive],
+  );
 
   const carregarDadosExemplo = useCallback(async () => {
     const base = createEmptyState();

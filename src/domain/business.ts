@@ -1,12 +1,15 @@
 import type {
   AppState,
+  CaixaDestino,
   CatalogoItem,
   EdicaoRevista,
   FormaPagamento,
+  MovimentacaoCaixa,
   Pedido,
   PedidoItem,
   ResumoCompraItem,
   StatusPagamento,
+  TipoMovimentacaoCaixa,
   TotaisFinanceiros,
   Trimestre,
   WhatsappMsgTipo,
@@ -41,6 +44,8 @@ export function createEmptyState(): AppState {
     pedidos: [],
     chamadas: [],
     ofertas: [],
+    movimentacoes: [],
+    equipe: [],
     margemSeguranca: 0,
   };
 }
@@ -62,6 +67,13 @@ export function migrateState(raw: unknown): AppState {
     pedidos: Array.isArray(obj.pedidos) ? obj.pedidos : [],
     chamadas: Array.isArray(obj.chamadas) ? obj.chamadas : [],
     ofertas: Array.isArray(obj.ofertas) ? obj.ofertas : [],
+    movimentacoes: Array.isArray(obj.movimentacoes)
+      ? obj.movimentacoes.map((m) => ({
+          ...m,
+          caixa: m.caixa === 'revistas' ? 'revistas' : 'geral',
+        }))
+      : [],
+    equipe: Array.isArray(obj.equipe) ? obj.equipe : [],
     margemSeguranca: Number(obj.margemSeguranca) || 0,
   };
 }
@@ -268,6 +280,31 @@ export function criarPedido(input: {
   };
 }
 
+export function criarMovimentacaoCaixa(input: {
+  trimestreId: string;
+  caixa?: CaixaDestino;
+  tipo: TipoMovimentacaoCaixa;
+  descricao: string;
+  categoria?: string;
+  valor: number;
+  data?: string;
+}): MovimentacaoCaixa {
+  const agora = new Date().toISOString();
+  const dataPadrao = agora.slice(0, 10);
+  return {
+    id: createId('mov'),
+    trimestreId: input.trimestreId,
+    caixa: input.caixa ?? 'geral',
+    tipo: input.tipo,
+    descricao: input.descricao.trim(),
+    categoria: input.categoria?.trim() || undefined,
+    valor: Math.max(0, Number(input.valor) || 0),
+    data: input.data?.trim() || dataPadrao,
+    createdAt: agora,
+    updatedAt: agora,
+  };
+}
+
 export function calcularValorPedido(pedido: Pedido): number {
   return pedido.itens.reduce((acc, item) => acc + item.precoVendaUnitario * item.quantidade, 0);
 }
@@ -337,6 +374,37 @@ export function calcularTotais(state: AppState, trimestreId?: string): TotaisFin
     .filter((o) => isNotDeleted(o) && (!targetTriId || o.trimestreId === targetTriId))
     .reduce((acc, o) => acc + (Number(o.valor) || 0), 0);
 
+  const movimentacoesAtivas = (state.movimentacoes ?? []).filter(
+    (m) => isNotDeleted(m) && (!targetTriId || m.trimestreId === targetTriId),
+  );
+
+  const entradasRevistas = movimentacoesAtivas
+    .filter((m) => m.caixa === 'revistas' && m.tipo === 'entrada')
+    .reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
+  const saidasRevistas = movimentacoesAtivas
+    .filter((m) => m.caixa === 'revistas' && m.tipo === 'saida')
+    .reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
+
+  const entradasGeral = movimentacoesAtivas
+    .filter((m) => m.caixa !== 'revistas' && m.tipo === 'entrada')
+    .reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
+  const saidasGeral = movimentacoesAtivas
+    .filter((m) => m.caixa !== 'revistas' && m.tipo === 'saida')
+    .reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
+
+  const entradasExtras = Number((entradasRevistas + entradasGeral).toFixed(2));
+  const saidasExtras = Number((saidasRevistas + saidasGeral).toFixed(2));
+
+  const saldoCaixaRevistas = Number(
+    (saldoLiquido + entradasRevistas - saidasRevistas).toFixed(2),
+  );
+  const saldoCaixaGeral = Number(
+    (ofertasTotal + entradasGeral - saidasGeral).toFixed(2),
+  );
+  const saldoTotalConsolidado = Number(
+    (saldoCaixaRevistas + saldoCaixaGeral).toFixed(2),
+  );
+
   return {
     totalRevistas,
     entregues,
@@ -350,6 +418,15 @@ export function calcularTotais(state: AppState, trimestreId?: string): TotaisFin
     subsidiado,
     saldoLiquido,
     ofertasTotal,
+    entradasRevistas,
+    saidasRevistas,
+    saldoCaixaRevistas,
+    entradasGeral,
+    saidasGeral,
+    saldoCaixaGeral,
+    entradasExtras,
+    saidasExtras,
+    saldoTotalConsolidado,
   };
 }
 
@@ -443,13 +520,23 @@ export function gerarTextoPrestacaoContas(
     `*Prestação de Contas EBD — ${igrejaNome}*`,
     `Trimestre: ${trimestreNome}`,
     '',
+    '*📚 CAIXA DE REVISTAS*',
     linhaCusto,
     `💠 Recebido via PIX: *${formatBRL(totais.arrecadadoPix)}*`,
     `💵 Recebido em Dinheiro: *${formatBRL(totais.arrecadadoDinheiro)}*`,
     `⏳ Pendente a Receber: *${formatBRL(totais.pendente)}*`,
     `🤝 Subsidiado pela Igreja: *${formatBRL(totais.subsidiado)}*`,
-    `📊 Saldo Líquido (Revistas): *${formatBRL(totais.saldoLiquido)}*`,
+    `➕ Entradas Extras (Revistas): *${formatBRL(totais.entradasRevistas)}*`,
+    `➖ Saídas (Revistas): *${formatBRL(totais.saidasRevistas)}*`,
+    `📊 Saldo Caixa de Revistas: *${formatBRL(totais.saldoCaixaRevistas)}*`,
+    '',
+    '*⛪ CAIXA GERAL (OFERTAS & ATIVIDADES)*',
     `⛪ Ofertas das Turmas (Domingos): *${formatBRL(totais.ofertasTotal)}*`,
+    `➕ Outras Entradas (Geral): *${formatBRL(totais.entradasGeral)}*`,
+    `➖ Saídas / Despesas (Geral): *${formatBRL(totais.saidasGeral)}*`,
+    `📊 Saldo Caixa Geral: *${formatBRL(totais.saldoCaixaGeral)}*`,
+    '',
+    `💰 *TOTAL CONSOLIDADO EM CAIXA: ${formatBRL(totais.saldoTotalConsolidado)}*`,
   ].join('\n');
 }
 

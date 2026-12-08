@@ -6,7 +6,13 @@ src-tauri/target/
 *.env
 *.bak
 .DS_Store
-stitch_openebd_order_dashboard/
 EBD revistas1/
 .context
 .cursor
+stitch_openebd_sunday_school_manager/
+stitch_openebd_order_dashboard/
+redesign.html
+arquitetura de dados.md
+arquitetura de dados conversa.md
+*.jks
+keystore.properties

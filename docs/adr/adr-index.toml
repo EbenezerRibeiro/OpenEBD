@@ -2,7 +2,7 @@
 
 [meta]
 project = "OpenEBD"
-updated = "2026-12-07"
+updated = "2026-12-08"
 
 [[adr]]
 id = "ADR-001"
@@ -27,3 +27,11 @@ status = "accepted"
 date = "2026-12-07"
 file = "docs/adr/ADR-003.md"
 tags = ["attendance", "sync", "uuid", "lww", "families", "financial"]
+
+[[adr]]
+id = "ADR-004"
+title = "Arquitetura de Dados Local-First Híbrida (SQLite + Turso + Convite QR + Roadmap Google Drive)"
+status = "accepted"
+date = "2026-12-08"
+file = "docs/adr/ADR-004.md"
+tags = ["data-architecture", "sqlite", "turso", "libsql", "qr-invite", "google-drive", "two-funds"]

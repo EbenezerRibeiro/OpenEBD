@@ -4,8 +4,8 @@
   "description": "Aplicativo gratuito, open source e local-first para gestão de pedidos, finanças, chamada e entregas da Escola Bíblica Dominical.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#FAF8FF",
-  "theme_color": "#1E3A8A",
+  "background_color": "#F5F5F7",
+  "theme_color": "#0058BC",
   "icons": [
     {
       "src": "./icon-512.png",

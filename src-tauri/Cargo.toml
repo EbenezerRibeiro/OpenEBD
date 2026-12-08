@@ -1,6 +1,6 @@
 [package]
 name = "openebd-app"
-version = "0.3.0"
+version = "1.0.0"
 description = "OpenEBD - Sistema completo e local-first de gestao da Escola Biblica Dominical (EBD)"
 edition = "2021"
 
@@ -15,3 +15,4 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-sql = { version = "2", features = ["sqlite"] }
 tauri-plugin-opener = "2"
+tauri-plugin-deep-link = "2"

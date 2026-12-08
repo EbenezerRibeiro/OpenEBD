@@ -297,7 +297,13 @@ export function NovoPedidoPage({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-3xl mx-auto flex flex-col gap-gutter-lg">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      <header>
+        <h1 className="font-display text-display-md-mobile md:text-display-lg text-on-surface">
+          Novo Pedido
+        </h1>
+      </header>
+
       {pedidoSeraTardio && (
         <div className="p-gutter-md rounded-md bg-warning-container text-on-warning-container border border-warning flex items-center gap-gutter-sm font-label text-label-md">
           <AlertTriangle className="w-5 h-5 shrink-0" />
@@ -307,7 +313,7 @@ export function NovoPedidoPage({
         </div>
       )}
 
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4">
         <h2 className="font-headline text-headline-md text-on-surface">
           1. Responsável pelo Pedido (Família)
         </h2>
@@ -384,7 +390,7 @@ export function NovoPedidoPage({
         </div>
       </section>
 
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h2 className="font-headline text-headline-md text-on-surface">
             2. Revistas do Carrinho
@@ -492,7 +498,7 @@ export function NovoPedidoPage({
         </div>
       )}
 
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col sm:flex-row items-center justify-between gap-gutter-md shadow-sm">
+      <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div>
           <span className="font-label text-label-md text-on-surface-variant">Total do Pedido</span>
           <p className="font-headline text-headline-lg text-primary tabular-nums">
@@ -502,10 +508,10 @@ export function NovoPedidoPage({
 
         <button
           type="submit"
-          className="w-full sm:w-auto min-h-12 px-gutter-xl rounded bg-primary text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-gutter-sm"
+          className="w-full sm:w-auto min-h-12 px-7 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 hover:bg-on-primary-container transition-colors"
         >
           <ShoppingCart className="w-5 h-5" />
-          Salvar Pedido
+          Salvar pedido
         </button>
       </div>
     </form>

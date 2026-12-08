@@ -18,6 +18,8 @@ export interface ConfigIgreja {
   nome: string;
   chavePix: string;
   whatsappSecretaria: string;
+  pinSecretaria?: string;
+  pinProfessores?: string;
 }
 
 export interface Trimestre {
@@ -131,10 +133,72 @@ export interface OfertaDomingo {
   deletedAt?: string | null;
 }
 
+export type TipoMovimentacaoCaixa = 'entrada' | 'saida';
+export type CaixaDestino = 'revistas' | 'geral';
+
+export const CATEGORIAS_ENTRADA_REVISTAS = [
+  'Doação p/ Revistas',
+  'Repasse da Igreja',
+  'Saldo Trimestre Anterior',
+  'Venda Avulsa',
+  'Outros',
+] as const;
+
+export const CATEGORIAS_SAIDA_REVISTAS = [
+  'Frete / Livraria',
+  'Compra Avulsa Extra',
+  'Ajuste Editora',
+  'Outros',
+] as const;
+
+export const CATEGORIAS_ENTRADA_SUGERIDAS = [
+  'Oferta Extra',
+  'Doação',
+  'Evento / Confraternização',
+  'Repasse Igreja',
+  'Outros',
+] as const;
+
+export const CATEGORIAS_SAIDA_SUGERIDAS = [
+  'Lanche',
+  'Papelaria / Cópias',
+  'Brindes / Eventos',
+  'Material Didático',
+  'Outros',
+] as const;
+
+export interface MovimentacaoCaixa {
+  id: string;
+  trimestreId: string;
+  caixa: CaixaDestino;
+  tipo: TipoMovimentacaoCaixa;
+  descricao: string;
+  categoria?: string;
+  valor: number;
+  data: string; // YYYY-MM-DD
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+}
+
+export type CargoEquipe = 'professor' | 'secretaria';
+
+export interface MembroEquipe {
+  id: string;
+  nome: string;
+  cargo: CargoEquipe;
+  classeId?: string;
+  classeNome?: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+}
+
 export interface ByobSyncConfig {
-  provider: 'none' | 'supabase';
+  provider: 'none' | 'turso' | 'supabase';
   url: string;
-  anonKey: string;
+  authToken?: string;
+  anonKey?: string;
   lastSyncAt?: string;
 }
 
@@ -149,6 +213,8 @@ export interface AppState {
   pedidos: Pedido[];
   chamadas: ChamadaRegistro[];
   ofertas: OfertaDomingo[];
+  movimentacoes: MovimentacaoCaixa[];
+  equipe: MembroEquipe[];
   margemSeguranca: number;
   byobSync?: ByobSyncConfig;
 }
@@ -166,6 +232,15 @@ export interface TotaisFinanceiros {
   subsidiado: number;
   saldoLiquido: number;
   ofertasTotal: number;
+  entradasRevistas: number;
+  saidasRevistas: number;
+  saldoCaixaRevistas: number;
+  entradasGeral: number;
+  saidasGeral: number;
+  saldoCaixaGeral: number;
+  entradasExtras: number;
+  saidasExtras: number;
+  saldoTotalConsolidado: number;
 }
 
 export interface ResumoCompraItem {

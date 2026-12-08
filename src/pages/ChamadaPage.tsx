@@ -39,14 +39,22 @@ import {
 import { useApp } from '../context/AppContext.tsx';
 import type { AppRoute } from '../components/AppShell.tsx';
 
-export function ChamadaPage({ onNavigate }: { onNavigate: (r: AppRoute) => void }) {
+export function ChamadaPage({
+  onNavigate,
+  lockedClasseId,
+}: {
+  onNavigate: (r: AppRoute) => void;
+  lockedClasseId?: string | null;
+}) {
   const { state, trimestreAtivo, updateState } = useApp();
   const [dataDomingo, setDataDomingo] = useState(() => getDomingoAtualISO());
   const classesAtivas = useMemo(
     () => state.classes.filter((c) => isNotDeleted(c) && c.ativo),
     [state.classes],
   );
-  const [classeId, setClasseId] = useState<string>(() => classesAtivas[0]?.id ?? '');
+  const [classeId, setClasseId] = useState<string>(
+    () => lockedClasseId || classesAtivas[0]?.id || '',
+  );
 
   // Visitante rápido
   const [visNome, setVisNome] = useState('');
@@ -55,10 +63,12 @@ export function ChamadaPage({ onNavigate }: { onNavigate: (r: AppRoute) => void 
   const [pacoteFeedback, setPacoteFeedback] = useState('');
 
   useEffect(() => {
-    if (!classeId && classesAtivas[0]) {
+    if (lockedClasseId) {
+      setClasseId(lockedClasseId);
+    } else if (!classeId && classesAtivas[0]) {
       setClasseId(classesAtivas[0].id);
     }
-  }, [classeId, classesAtivas]);
+  }, [lockedClasseId, classeId, classesAtivas]);
 
   const pessoasDaClasse = useMemo(() => {
     if (!classeId) return [];
@@ -88,26 +98,26 @@ export function ChamadaPage({ onNavigate }: { onNavigate: (r: AppRoute) => void 
     return calcularRelatorioDominical(state, trimestreAtivo.id, dataDomingo);
   }, [state, trimestreAtivo, dataDomingo]);
 
-  const alertasEvasao = useMemo(
-    () => detectarAlertasEvasao(state, trimestreAtivo?.id, 3),
-    [state, trimestreAtivo?.id],
-  );
+  const alertasEvasao = useMemo(() => {
+    const todos = detectarAlertasEvasao(state, trimestreAtivo?.id, 3);
+    return lockedClasseId ? todos.filter((a) => a.pessoa.classeId === lockedClasseId) : todos;
+  }, [state, trimestreAtivo?.id, lockedClasseId]);
 
-  const visitantesConversao = useMemo(
-    () => detectarVisitantesParaConversao(state, 2),
-    [state],
-  );
+  const visitantesConversao = useMemo(() => {
+    const todos = detectarVisitantesParaConversao(state, 2);
+    return lockedClasseId ? todos.filter((v) => v.pessoa.classeId === lockedClasseId) : todos;
+  }, [state, lockedClasseId]);
 
   if (!trimestreAtivo) {
     return (
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg text-center">
-        <p className="font-body text-body-md text-on-surface-variant mb-gutter-md">
+      <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-8 text-center">
+        <p className="font-body text-body-md text-on-surface-variant mb-4">
           Ative um trimestre antes de registrar a chamada de domingo.
         </p>
         <button
           type="button"
           onClick={() => onNavigate('configuracao')}
-          className="min-h-11 px-gutter-lg rounded bg-primary text-on-primary font-label text-label-lg"
+          className="min-h-11 px-6 rounded-full bg-primary text-on-primary font-label text-label-lg hover:bg-on-primary-container transition-colors"
         >
           Configurar Trimestre
         </button>
@@ -117,14 +127,14 @@ export function ChamadaPage({ onNavigate }: { onNavigate: (r: AppRoute) => void 
 
   if (classesAtivas.length === 0) {
     return (
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg text-center">
-        <p className="font-body text-body-md text-on-surface-variant mb-gutter-md">
+      <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-8 text-center">
+        <p className="font-body text-body-md text-on-surface-variant mb-4">
           Nenhuma classe cadastrada ainda. Cadastre as classes e alunos no Cadastro Único.
         </p>
         <button
           type="button"
           onClick={() => onNavigate('pessoas')}
-          className="min-h-11 px-gutter-lg rounded bg-primary text-on-primary font-label text-label-lg"
+          className="min-h-11 px-6 rounded-full bg-primary text-on-primary font-label text-label-lg hover:bg-on-primary-container transition-colors"
         >
           Ir para Membros & Classes
         </button>
@@ -341,9 +351,23 @@ export function ChamadaPage({ onNavigate }: { onNavigate: (r: AppRoute) => void 
   };
 
   return (
-    <div className="flex flex-col gap-gutter-lg">
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h1 className="font-display text-display-md-mobile md:text-display-lg text-on-surface">
+          Chamada
+        </h1>
+        <button
+          type="button"
+          onClick={() => void baixarMicroPacote()}
+          className="min-h-10 px-4 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-md inline-flex items-center gap-2 hover:bg-surface-container transition-colors self-start sm:self-auto"
+        >
+          <Download className="w-4 h-4 text-primary" />
+          {pacoteFeedback || 'Exportar pacote (.json)'}
+        </button>
+      </header>
+
       {/* Controles de Domingo e Classe */}
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md md:p-gutter-lg shadow-sm grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-end">
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
         <div>
           <label className="block font-label text-label-md text-on-surface-variant mb-1">
             Domingo da Chamada
@@ -360,17 +384,23 @@ export function ChamadaPage({ onNavigate }: { onNavigate: (r: AppRoute) => void 
           <label className="block font-label text-label-md text-on-surface-variant mb-1">
             Classe / Turma
           </label>
-          <select
-            value={classeId}
-            onChange={(e) => setClasseId(e.target.value)}
-            className="w-full min-h-11 px-gutter-md rounded border border-outline-variant bg-surface-container-lowest font-body text-body-md"
-          >
-            {classesAtivas.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nome}
-              </option>
-            ))}
-          </select>
+          {lockedClasseId ? (
+            <div className="w-full min-h-11 px-gutter-md rounded border border-outline-variant bg-surface-container flex items-center font-label text-label-lg text-on-surface">
+              {classesAtivas.find((c) => c.id === lockedClasseId)?.nome ?? 'Minha Classe'}
+            </div>
+          ) : (
+            <select
+              value={classeId}
+              onChange={(e) => setClasseId(e.target.value)}
+              className="w-full min-h-11 px-gutter-md rounded border border-outline-variant bg-surface-container-lowest font-body text-body-md"
+            >
+              {classesAtivas.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nome}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div>
@@ -391,24 +421,16 @@ export function ChamadaPage({ onNavigate }: { onNavigate: (r: AppRoute) => void 
       </section>
 
       {/* Lista de Chamada em 1 Toque + Cruzamento de Revista */}
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
-        <div className="p-gutter-md md:px-gutter-lg border-b border-outline-variant flex items-center justify-between flex-wrap gap-gutter-sm">
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl overflow-hidden">
+        <div className="p-5 border-b border-outline-variant flex items-center justify-between flex-wrap gap-3">
           <div>
             <h2 className="font-headline text-headline-md text-on-surface">
               Lista de Chamada
             </h2>
-            <p className="font-body text-label-md text-on-surface-variant">
-              Toque rápido: Presente, Bíblia, Revista e baixa imediata de revista pendente.
+            <p className="font-body text-body-sm text-on-surface-variant">
+              Toque rápido: Presente, Bíblia, Revista, Justificar e baixa imediata de revista pendente.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void baixarMicroPacote()}
-            className="min-h-10 px-gutter-md rounded border border-primary text-primary font-label text-label-md inline-flex items-center gap-gutter-xs hover:bg-primary-container/30"
-          >
-            <Download className="w-4 h-4" />
-            {pacoteFeedback || 'Exportar Pacote (.json)'}
-          </button>
         </div>
 
         {pessoasDaClasse.length === 0 ? (
@@ -690,7 +712,7 @@ export function ChamadaPage({ onNavigate }: { onNavigate: (r: AppRoute) => void 
 
       {/* Relatório Dominical Consolidado (Superintendente) */}
       {relatorio && (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
             <div className="flex items-center gap-gutter-xs">
               <Users className="w-5 h-5 text-primary" />

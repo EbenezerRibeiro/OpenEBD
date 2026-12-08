@@ -1,39 +1,49 @@
-/* OpenEBD — design system "Trustworthy Civic Ledger"
-   Migrado de /home/bene/OpenBot/OpenEBD/openebd_design_system.md
-   Tailwind v4 via @tailwindcss/vite (sem CDN). Fontes com fallback de sistema:
-   self-host das famílias Albert Sans / PT Sans / Source Code Pro fica para depois. */
+/* OpenEBD — Design System Apple HIG + Linear (Minimalist Light)
+   Baseado em stitch_openebd_sunday_school_manager/openebd_design_system.md
+   Tailwind v4 via @tailwindcss/vite (100% offline, sem CDN). */
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #1E3A8A;
+  --color-apple-blue: #007AFF;
+  --color-muted-gray: #86868B;
+
+  --color-primary: #0058BC;
   --color-on-primary: #FFFFFF;
-  --color-primary-container: #DCE1FF;
-  --color-on-primary-container: #05297A;
-  --color-secondary: #555D7E;
+  --color-primary-container: #E8F2FF;
+  --color-on-primary-container: #004493;
+
+  --color-secondary: #42617C;
   --color-on-secondary: #FFFFFF;
-  --color-secondary-container: #EFF0FF;
-  --color-on-secondary-container: #262F4D;
-  --color-warning: #D97706;
-  --color-on-warning: #2F1500;
-  --color-warning-container: #FFEDE3;
-  --color-on-warning-container: #4D2600;
-  --color-success: #059669;
-  --color-on-success: #002114;
-  --color-success-container: #BEFFDC;
-  --color-on-success-container: #003825;
+  --color-secondary-container: #E7F2FF;
+  --color-on-secondary-container: #12354E;
+
+  --color-warning: #A65600;
+  --color-on-warning: #FFFFFF;
+  --color-warning-container: #FFF3DC;
+  --color-on-warning-container: #7A4100;
+
+  --color-success: #1B873F;
+  --color-on-success: #FFFFFF;
+  --color-success-container: #E6F6EC;
+  --color-on-success-container: #116332;
+
   --color-error: #BA1A1A;
   --color-on-error: #FFFFFF;
   --color-error-container: #FFDAD6;
   --color-on-error-container: #93000A;
-  --color-surface: #FAF8FF;
+
+  --color-surface: #F5F5F7;
+  --color-surface-dim: #E8E8ED;
+  --color-surface-bright: #FFFFFF;
   --color-surface-container-lowest: #FFFFFF;
-  --color-surface-container-low: #F4F3FA;
-  --color-surface-container: #EEEDF4;
-  --color-surface-container-high: #E9E7EF;
-  --color-on-surface: #1A1B21;
-  --color-on-surface-variant: #444651;
-  --color-outline: #757682;
-  --color-outline-variant: #C5C5D3;
+  --color-surface-container-low: #F9F9FB;
+  --color-surface-container: #F2F2F7;
+  --color-surface-container-high: #EBEBF0;
+  --color-surface-container-highest: #E5E5EA;
+  --color-on-surface: #1D1D1F;
+  --color-on-surface-variant: #5C5C61;
+  --color-outline: #86868B;
+  --color-outline-variant: #E5E5EA;
 
   --spacing-gutter-xs: 4px;
   --spacing-gutter-sm: 8px;
@@ -43,64 +53,128 @@
   --spacing-section: 32px;
   --spacing-page-margin: 24px;
 
-  --font-display: "Albert Sans", "Segoe UI", system-ui, sans-serif;
-  --font-headline: "Albert Sans", "Segoe UI", system-ui, sans-serif;
-  --font-title: "PT Sans", "Segoe UI", system-ui, sans-serif;
-  --font-body: "PT Sans", "Segoe UI", system-ui, sans-serif;
-  --font-label: "PT Sans", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Source Code Pro", ui-monospace, "Cascadia Mono", monospace;
+  --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-headline: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-title: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-body: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-label: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "Cascadia Mono", monospace;
 
-  --text-display-md: 36px;
-  --text-display-md--line-height: 44px;
+  --text-display-lg: 36px;
+  --text-display-lg--line-height: 44px;
+  --text-display-lg--letter-spacing: -0.75px;
+  --text-display-lg--font-weight: 700;
+
+  --text-display-md: 32px;
+  --text-display-md--line-height: 38px;
   --text-display-md--letter-spacing: -0.5px;
   --text-display-md--font-weight: 700;
+
   --text-display-md-mobile: 28px;
   --text-display-md-mobile--line-height: 34px;
-  --text-display-md-mobile--letter-spacing: -0.25px;
+  --text-display-md-mobile--letter-spacing: -0.5px;
   --text-display-md-mobile--font-weight: 700;
-  --text-headline-lg: 24px;
-  --text-headline-lg--line-height: 30px;
-  --text-headline-lg--letter-spacing: -0.25px;
+
+  --text-headline-lg: 26px;
+  --text-headline-lg--line-height: 32px;
+  --text-headline-lg--letter-spacing: -0.4px;
   --text-headline-lg--font-weight: 700;
+
   --text-headline-md: 20px;
   --text-headline-md--line-height: 26px;
-  --text-headline-md--letter-spacing: -0.1px;
-  --text-headline-md--font-weight: 700;
+  --text-headline-md--letter-spacing: -0.25px;
+  --text-headline-md--font-weight: 600;
+
   --text-title-md: 16px;
   --text-title-md--line-height: 22px;
-  --text-title-md--font-weight: 700;
-  --text-body-lg: 16px;
-  --text-body-lg--line-height: 24px;
-  --text-body-lg--font-weight: 400;
-  --text-body-md: 15px;
-  --text-body-md--line-height: 22px;
-  --text-body-md--font-weight: 400;
-  --text-label-lg: 15px;
-  --text-label-lg--line-height: 20px;
-  --text-label-lg--font-weight: 700;
-  --text-label-md: 13px;
-  --text-label-md--line-height: 18px;
-  --text-label-md--letter-spacing: 0.1px;
-  --text-label-md--font-weight: 700;
-  --text-label-sm: 12px;
-  --text-label-sm--line-height: 16px;
-  --text-label-sm--letter-spacing: 0.2px;
-  --text-label-sm--font-weight: 700;
-  --text-mono-md: 14px;
-  --text-mono-md--line-height: 20px;
-  --text-mono-md--font-weight: 600;
+  --text-title-md--letter-spacing: -0.15px;
+  --text-title-md--font-weight: 600;
 
-  --radius-sm: 4px;
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 22px;
+  --text-body-lg--font-weight: 400;
+
+  --text-body-md: 14px;
+  --text-body-md--line-height: 20px;
+  --text-body-md--font-weight: 400;
+
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-body-sm--font-weight: 400;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--font-weight: 500;
+
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.1px;
+  --text-label-md--font-weight: 500;
+
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.2px;
+  --text-label-sm--font-weight: 500;
+
+  --text-mono-md: 13px;
+  --text-mono-md--line-height: 18px;
+  --text-mono-md--font-weight: 500;
+
+  --radius-sm: 6px;
   --radius-DEFAULT: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-xl: 20px;
   --radius-full: 9999px;
 
   --transition-duration-state-change: 120ms;
-  --transition-duration-surface-enter: 200ms;
+  --transition-duration-drawer-enter: 240ms;
   --ease-state-change: ease-out;
-  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-apple-blue: #0A84FF;
+  --color-muted-gray: #8E8E93;
+
+  --color-primary: #3B82F6;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #132542;
+  --color-on-primary-container: #93C5FD;
+
+  --color-secondary: #64748B;
+  --color-on-secondary: #FFFFFF;
+  --color-secondary-container: #182636;
+  --color-on-secondary-container: #BAE6FD;
+
+  --color-warning: #FF9F0A;
+  --color-on-warning: #1C1917;
+  --color-warning-container: #2D200B;
+  --color-on-warning-container: #FCD34D;
+
+  --color-success: #30D158;
+  --color-on-success: #052E16;
+  --color-success-container: #0F291A;
+  --color-on-success-container: #6EE7B7;
+
+  --color-error: #FF453A;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #331416;
+  --color-on-error-container: #FCA5A5;
+
+  --color-surface: #0D0D0F;
+  --color-surface-dim: #08080A;
+  --color-surface-bright: #16161A;
+  --color-surface-container-lowest: #16161A;
+  --color-surface-container-low: #1C1C21;
+  --color-surface-container: #222228;
+  --color-surface-container-high: #2A2A32;
+  --color-surface-container-highest: #34343E;
+  --color-on-surface: #F5F5F7;
+  --color-on-surface-variant: #A1A1AA;
+  --color-outline: #71717A;
+  --color-outline-variant: #2C2C34;
 }
 
 body {
@@ -108,11 +182,12 @@ body {
   color: var(--color-on-surface);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Sombra ambiente leve definida no design system */
-.shadow-sm {
-  box-shadow: 0 1px 3px rgba(26, 27, 33, 0.06);
+::selection {
+  background: var(--color-primary-container);
+  color: var(--color-primary);
 }
 
 .tabular-nums {

@@ -109,8 +109,8 @@ export function CatalogoManager() {
 
   return (
     <section className="flex flex-col gap-gutter-lg">
-      {/* Cabeçalho do Catálogo (estilo Stitch) */}
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      {/* Cabeçalho do Catálogo (Apple HIG + Linear) */}
+      <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
           <div className="flex items-center gap-gutter-md">
             <div className="w-11 h-11 rounded bg-primary text-on-primary flex items-center justify-center shrink-0">
@@ -130,16 +130,16 @@ export function CatalogoManager() {
             <button
               type="button"
               onClick={() => void importarPadrao()}
-              className="min-h-11 px-gutter-md rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-md inline-flex items-center gap-gutter-xs hover:bg-surface-container-low"
+              className="min-h-10 px-4 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-md inline-flex items-center gap-1.5 hover:bg-surface-container transition-colors"
             >
-              <ListPlus className="w-4 h-4" /> Carregar Padrão CBAD (33 itens)
+              <ListPlus className="w-4 h-4 text-primary" /> Carregar Padrão CBAD (33 itens)
             </button>
             <button
               type="button"
               onClick={() => setShowNovoForm((v) => !v)}
-              className="min-h-11 px-gutter-lg rounded bg-primary text-on-primary font-label text-label-lg inline-flex items-center gap-gutter-xs hover:bg-on-primary-container"
+              className="min-h-10 px-5 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center gap-1.5 hover:bg-on-primary-container transition-colors"
             >
-              <Plus className="w-4 h-4" /> Nova Revista
+              <Plus className="w-4 h-4" /> Nova revista
             </button>
           </div>
         </div>
@@ -266,7 +266,7 @@ export function CatalogoManager() {
             <section
               key={nomeGrupo}
               aria-label={`Classe ${nomeGrupo}`}
-              className="bg-surface-container-lowest border border-outline-variant rounded-md overflow-hidden shadow-sm"
+              className="bg-surface-container-lowest border border-outline-variant rounded-2xl overflow-hidden"
             >
               <header className="bg-surface-container-low border-b border-outline-variant px-gutter-lg py-gutter-sm flex items-center justify-between gap-gutter-md">
                 <span className="inline-flex items-center px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-md">

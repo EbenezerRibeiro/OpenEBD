@@ -7,6 +7,7 @@ import {
   calcularValorPedido,
   createEmptyState,
   criarCatalogoItem,
+  criarMovimentacaoCaixa,
   criarPedido,
   criarTrimestre,
   diasAteDataLimite,
@@ -21,6 +22,16 @@ import {
   isPedidoTotalmenteEntregue,
   virarTrimestre,
 } from '../src/domain/business.ts';
+import {
+  decodificarConvite,
+  gerarLinkConvite,
+  gerarMensagemWhatsAppConvite,
+} from '../src/domain/invite.ts';
+import { normalizarTursoHttpUrl } from '../src/domain/turso.ts';
+import {
+  extrairCodigoOAuthDeUrl,
+  gerarPkcePair,
+} from '../src/domain/googleDrive.ts';
 
 function buildFixture() {
   const state = createEmptyState();
@@ -322,5 +333,158 @@ describe('OpenEBD Domain Business Rules', () => {
     expect(textoContas).toContain('Prestação de Contas EBD');
     expect(textoContas).toContain('Custo Editora (-20%)');
     expect(textoContas).toContain('R$ 16,00');
+  });
+
+  it('calcula entradas e saídas separando Caixa de Revistas e Caixa Geral, ignora excluídas e reflete na prestação de contas', () => {
+    const { state, tri, catAdultos } = buildFixture();
+
+    const ped = criarPedido({
+      trimestre: tri,
+      responsavelNome: 'Maria',
+      responsavelWhatsapp: '11999998888',
+      formaPagamento: 'PIX',
+      statusPagamento: 'Pago',
+      itens: [{ catalogo: catAdultos, quantidade: 2 }], // venda 30, custo 20 -> saldoLiquido = +10
+      criadoEm: '2026-12-10T10:00:00.000Z',
+    });
+    state.pedidos.push(ped);
+
+    state.ofertas.push({
+      id: 'of-1',
+      trimestreId: tri.id,
+      dataDomingo: '2027-01-10',
+      classeId: 'cls-1',
+      valor: 40,
+      updatedAt: '2027-01-10T12:00:00.000Z',
+    });
+
+    const entradaRevistas = criarMovimentacaoCaixa({
+      trimestreId: tri.id,
+      caixa: 'revistas',
+      tipo: 'entrada',
+      descricao: 'Doação para revistas subsidiadas',
+      categoria: 'Doação p/ Revistas',
+      valor: 25,
+      data: '2027-01-11',
+    });
+
+    const saidaRevistas = criarMovimentacaoCaixa({
+      trimestreId: tri.id,
+      caixa: 'revistas',
+      tipo: 'saida',
+      descricao: 'Frete da livraria',
+      categoria: 'Frete / Livraria',
+      valor: 15,
+      data: '2027-01-11',
+    });
+
+    const entradaGeral = criarMovimentacaoCaixa({
+      trimestreId: tri.id,
+      caixa: 'geral',
+      tipo: 'entrada',
+      descricao: 'Doação para café da manhã',
+      categoria: 'Doação',
+      valor: 50,
+      data: '2027-01-12',
+    });
+
+    const saidaGeral = criarMovimentacaoCaixa({
+      trimestreId: tri.id,
+      caixa: 'geral',
+      tipo: 'saida',
+      descricao: 'Compra de pão e café',
+      categoria: 'Lanche',
+      valor: 35,
+      data: '2027-01-14',
+    });
+
+    const saidaExcluida = criarMovimentacaoCaixa({
+      trimestreId: tri.id,
+      caixa: 'geral',
+      tipo: 'saida',
+      descricao: 'Lançamento duplicado',
+      valor: 99,
+      data: '2027-01-14',
+    });
+    saidaExcluida.deletedAt = '2027-01-15T10:00:00.000Z';
+
+    state.movimentacoes.push(
+      entradaRevistas,
+      saidaRevistas,
+      entradaGeral,
+      saidaGeral,
+      saidaExcluida,
+    );
+
+    const totais = calcularTotais(state, tri.id);
+    expect(totais.saldoLiquido).toBe(10); // 30 - 20
+    expect(totais.entradasRevistas).toBe(25);
+    expect(totais.saidasRevistas).toBe(15);
+    expect(totais.saldoCaixaRevistas).toBe(20); // 10 + 25 - 15
+    expect(totais.ofertasTotal).toBe(40);
+    expect(totais.entradasGeral).toBe(50);
+    expect(totais.saidasGeral).toBe(35);
+    expect(totais.saldoCaixaGeral).toBe(55); // 40 + 50 - 35
+    expect(totais.saldoTotalConsolidado).toBe(75); // 20 + 55
+
+    const texto = gerarTextoPrestacaoContas(totais, tri.nome, state.igreja.nome);
+    expect(texto).toContain('CAIXA DE REVISTAS');
+    expect(texto).toContain('Saldo Caixa de Revistas: *R$ 20,00*');
+    expect(texto).toContain('Saldo Caixa Geral: *R$ 55,00*');
+    expect(texto).toContain('TOTAL CONSOLIDADO EM CAIXA: R$ 75,00');
+  });
+
+  it('gera e decodifica convite de equipe mesmo colando mensagem completa do WhatsApp e normaliza URL do Turso', () => {
+    const link = gerarLinkConvite({
+      v: 1,
+      igreja: 'AD Congregação Central',
+      nome: 'Prof. João Cláudio',
+      cargo: 'professor',
+      classeId: 'cls-jovens',
+      classeNome: 'Jovens',
+      tursoUrl: 'libsql://openebd-central.turso.io',
+      tursoToken: 'tok_123',
+    });
+    expect(link.startsWith('openebd://convite?data=')).toBe(true);
+
+    const msgWhatsapp = gerarMensagemWhatsAppConvite(
+      {
+        v: 1,
+        igreja: 'AD Congregação Central',
+        nome: 'Prof. João Cláudio',
+        cargo: 'professor',
+        classeId: 'cls-jovens',
+        classeNome: 'Jovens',
+      },
+      link,
+    );
+
+    const decoded = decodificarConvite(msgWhatsapp);
+    expect(decoded.success).toBe(true);
+    if (decoded.success) {
+      expect(decoded.convite.nome).toBe('Prof. João Cláudio');
+      expect(decoded.convite.cargo).toBe('professor');
+      expect(decoded.convite.classeId).toBe('cls-jovens');
+      expect(decoded.convite.tursoUrl).toBe('libsql://openebd-central.turso.io');
+    }
+
+    expect(normalizarTursoHttpUrl('libsql://openebd-central.turso.io/')).toBe(
+      'https://openebd-central.turso.io',
+    );
+  });
+
+  it('gera par PKCE S256 válido e extrai código OAuth de deep links', async () => {
+    const pkce = await gerarPkcePair();
+    expect(pkce.codeVerifier.length).toBeGreaterThanOrEqual(40);
+    expect(pkce.codeChallenge.length).toBeGreaterThanOrEqual(40);
+    expect(pkce.codeChallenge).not.toBe(pkce.codeVerifier);
+
+    const parsed = extrairCodigoOAuthDeUrl('openebd://auth/callback?code=4/0Axyz&state=abc123');
+    expect(parsed).toEqual({ code: '4/0Axyz', state: 'abc123' });
+
+    const parsedAndroid = extrairCodigoOAuthDeUrl(
+      'dev.openebd.app:/oauth2redirect?code=4/0And&state=s99',
+    );
+    expect(parsedAndroid).toEqual({ code: '4/0And', state: 's99' });
   });
 });

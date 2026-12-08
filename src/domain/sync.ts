@@ -171,6 +171,14 @@ export function importarEMesclarPacote(
       const catalogo = mesclarPorLWW(stateAtual.catalogo, remoto.catalogo);
       const chamadas = mesclarPorLWW(stateAtual.chamadas, remoto.chamadas);
       const ofertas = mesclarPorLWW(stateAtual.ofertas, remoto.ofertas);
+      const movimentacoes = mesclarPorLWW(
+        stateAtual.movimentacoes ?? [],
+        remoto.movimentacoes ?? [],
+      );
+      const equipe = mesclarPorLWW(
+        stateAtual.equipe ?? [],
+        remoto.equipe ?? [],
+      );
 
       const pedidosLocalAdaptado = stateAtual.pedidos.map((p) => ({ ...p, updatedAt: p.atualizadoEm }));
       const pedidosRemotoAdaptado = remoto.pedidos.map((p) => ({ ...p, updatedAt: p.atualizadoEm }));
@@ -190,6 +198,8 @@ export function importarEMesclarPacote(
           pedidos,
           chamadas,
           ofertas,
+          movimentacoes,
+          equipe,
         },
         resumo: {
           tipo: 'backup-completo',
