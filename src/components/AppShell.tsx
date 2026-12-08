@@ -4,6 +4,7 @@ import {
   Calculator,
   ChevronsUpDown,
   ClipboardCheck,
+  Download,
   Home,
   Moon,
   PlusCircle,
@@ -12,6 +13,7 @@ import {
   SlidersHorizontal,
   Sun,
   Users,
+  X,
 } from 'lucide-react';
 import logoUrl from '../assets/openebd_logo.png';
 import { diasAteDataLimite, formatDataBR, isNotDeleted } from '../domain/business.ts';
@@ -20,6 +22,12 @@ import {
   resolveEffectiveTheme,
   toggleLightDark,
 } from '../utils/theme.ts';
+import { openExternalUrl } from '../utils/platform.ts';
+import {
+  dispensarVersao,
+  verificarAtualizacaoOpenEBD,
+  type UpdateInfo,
+} from '../utils/updater.ts';
 import { useApp } from '../context/AppContext.tsx';
 import type { PerfilAcesso } from '../pages/WelcomeProfilePage.tsx';
 
@@ -99,11 +107,22 @@ export function AppShell({
   const [temaEfetivo, setTemaEfetivo] = useState<'light' | 'dark'>(() =>
     resolveEffectiveTheme(getStoredTheme()),
   );
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
 
   useEffect(() => {
     const onTheme = () => setTemaEfetivo(resolveEffectiveTheme(getStoredTheme()));
     window.addEventListener('openebd:theme-changed', onTheme);
     return () => window.removeEventListener('openebd:theme-changed', onTheme);
+  }, []);
+
+  useEffect(() => {
+    let ativo = true;
+    void verificarAtualizacaoOpenEBD().then((info) => {
+      if (ativo && info) setUpdateInfo(info);
+    });
+    return () => {
+      ativo = false;
+    };
   }, []);
 
   const handleToggleTema = () => {
@@ -343,6 +362,38 @@ export function AppShell({
         {/* Main Workspace (Centered max-w-4xl Reading Column) */}
         <main className="flex-1 min-w-0 px-4 py-6 md:px-8 md:py-8 pb-24 md:pb-10">
           <div className="max-w-4xl mx-auto flex flex-col gap-6">
+            {/* Banner discreto de Nova Versão Disponível (GitHub Releases) */}
+            {updateInfo && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary-container/60 border border-primary/40 px-4 py-3 print:hidden">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Download className="w-4 h-4 text-primary shrink-0" />
+                  <p className="font-label text-label-md text-on-primary-container">
+                    Nova versão do OpenEBD disponível ({updateInfo.novaVersao})!
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void openExternalUrl(updateInfo.downloadUrl)}
+                    className="min-h-8 px-3.5 rounded-full bg-primary text-on-primary font-label text-label-sm hover:bg-on-primary-container transition-colors"
+                  >
+                    Atualizar agora
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Lembrar depois"
+                    onClick={() => {
+                      dispensarVersao(updateInfo.novaVersao);
+                      setUpdateInfo(null);
+                    }}
+                    className="w-8 h-8 rounded-full text-on-primary-container/80 hover:bg-primary-container flex items-center justify-center"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Subtle Inline Status Banner (apenas nas telas de pedidos/finanças) */}
             {trimestreAtivo &&
               !trimestreAtivo.finalizado &&

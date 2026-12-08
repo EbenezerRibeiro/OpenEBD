@@ -32,6 +32,7 @@ import {
   extrairCodigoOAuthDeUrl,
   gerarPkcePair,
 } from '../src/domain/googleDrive.ts';
+import { compararSemver } from '../src/utils/updater.ts';
 
 function buildFixture() {
   const state = createEmptyState();
@@ -486,5 +487,13 @@ describe('OpenEBD Domain Business Rules', () => {
       'dev.openebd.app:/oauth2redirect?code=4/0And&state=s99',
     );
     expect(parsedAndroid).toEqual({ code: '4/0And', state: 's99' });
+  });
+
+  it('compara versões SemVer corretamente para o verificador de atualizações', () => {
+    expect(compararSemver('v1.0.1', '1.0.0')).toBeGreaterThan(0);
+    expect(compararSemver('v1.1.0', '1.0.9')).toBeGreaterThan(0);
+    expect(compararSemver('v2.0.0', '1.9.9')).toBeGreaterThan(0);
+    expect(compararSemver('v1.0.0', '1.0.0')).toBe(0);
+    expect(compararSemver('v0.9.9', '1.0.0')).toBeLessThan(0);
   });
 });
