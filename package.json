@@ -1,7 +1,7 @@
 {
   "name": "openebd-app",
-  "version": "0.2.0",
-  "description": "OpenEBD - Gestão local-first de revistas bíblicas (Tauri v2 + React + TypeScript)",
+  "version": "0.3.0",
+  "description": "OpenEBD — Sistema completo e local-first de gestão da Escola Bíblica Dominical (chamada, membros, revistas e finanças)",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,10 +14,13 @@
   },
   "keywords": [
     "openebd",
+    "ebd",
+    "igreja",
+    "chamada",
     "revistas",
-    "biblicas",
+    "local-first",
     "tauri",
-    "ebd"
+    "sqlite"
   ],
   "license": "MIT",
   "dependencies": {

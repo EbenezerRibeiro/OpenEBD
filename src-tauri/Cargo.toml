@@ -1,7 +1,7 @@
 [package]
 name = "openebd-app"
-version = "0.2.0"
-description = "OpenEBD - Gestao de revistas biblicas"
+version = "0.3.0"
+description = "OpenEBD - Sistema completo e local-first de gestao da Escola Biblica Dominical (EBD)"
 edition = "2021"
 
 [lib]
