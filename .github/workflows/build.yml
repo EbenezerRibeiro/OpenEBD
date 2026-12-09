@@ -114,6 +114,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          APP_VERSION=$(node -p "require('./package.json').version")
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
             npx tauri android build --apk
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/openebd-release.jks"
@@ -122,7 +123,8 @@ jobs:
             for apk in src-tauri/gen/android/app/build/outputs/apk/universal/release/*-unsigned.apk; do
               [ -f "$apk" ] || continue
               aligned="${apk%-unsigned.apk}-aligned.apk"
-              signed="${apk%-unsigned.apk}-signed.apk"
+              out_dir="$(dirname "$apk")"
+              signed="${out_dir}/OpenEBD_${APP_VERSION}_android.apk"
               "$ZIPALIGN" -v -p 4 "$apk" "$aligned"
               "$APKSIGNER" sign \
                 --ks "$RUNNER_TEMP/openebd-release.jks" \
@@ -135,6 +137,10 @@ jobs:
             done
           else
             npx tauri android build --apk --debug
+            for apk in src-tauri/gen/android/app/build/outputs/apk/universal/debug/*.apk; do
+              [ -f "$apk" ] || continue
+              mv "$apk" "$(dirname "$apk")/OpenEBD_${APP_VERSION}_android-debug.apk"
+            done
           fi
 
       - uses: actions/upload-artifact@v4

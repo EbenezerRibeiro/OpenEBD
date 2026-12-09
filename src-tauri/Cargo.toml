@@ -1,6 +1,6 @@
 [package]
 name = "openebd-app"
-version = "1.1.0"
+version = "1.1.3"
 description = "OpenEBD - Sistema completo e local-first de gestao da Escola Biblica Dominical (EBD)"
 edition = "2021"
 
