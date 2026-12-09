@@ -11,8 +11,8 @@ export const EDICOES_SUGERIDAS = [
   'Visual',
   'Material',
 ] as const;
-export type WhatsappMsgTipo = 'confirmacao' | 'cobranca' | 'chegada';
-export type PapelPessoa = 'aluno' | 'professor' | 'visitante';
+export type WhatsappMsgTipo = 'confirmacao' | 'cobranca' | 'recibo' | 'chegada';
+export type PapelPessoa = 'aluno' | 'professor' | 'visitante' | 'nao_matriculado';
 
 export interface ConfigIgreja {
   nome: string;
@@ -54,6 +54,7 @@ export interface Pessoa {
   nome: string;
   whatsapp: string;
   classeId: string;
+  classeLecionaId?: string;
   papel: PapelPessoa;
   responsavelFinanceiroId?: string;
   ativo: boolean;
@@ -293,6 +294,7 @@ export interface RelatorioClasseDomingo {
   justificados: number;
   ausentes: number;
   visitantes: number;
+  naoMatriculados: number;
   biblias: number;
   revistas: number;
   oferta: number;
@@ -305,6 +307,7 @@ export interface RelatorioDominical {
   justificados: number;
   ausentes: number;
   visitantesPresentes: number;
+  naoMatriculadosPresentes: number;
   percentualPresenca: number;
   biblias: number;
   revistas: number;

@@ -57,7 +57,9 @@ export function exportarMicroPacoteDomingo(
   const pessoasFiltradas = state.pessoas.filter(
     (p) =>
       pessoasIds.has(p.id) ||
-      (classeId ? p.classeId === classeId : true),
+      (classeId
+        ? p.classeId === classeId || (p.papel === 'professor' && p.classeLecionaId === classeId)
+        : true),
   );
 
   const entregas: MicroPacoteEntrega[] = [];
@@ -186,11 +188,41 @@ export function importarEMesclarPacote(
         ({ updatedAt: _u, ...rest }) => rest,
       );
 
+      const localEhPadrao =
+        !stateAtual.igreja.nome ||
+        stateAtual.igreja.nome === 'Minha Igreja EBD' ||
+        stateAtual.trimestres.length === 0;
+      const remotoMaisRecente = toTimestamp(remoto.updatedAt) > toTimestamp(stateAtual.updatedAt);
+      const remotoTemIgreja =
+        Boolean(remoto.igreja.nome) && remoto.igreja.nome !== 'Minha Igreja EBD';
+
+      const igrejaMesclada =
+        (localEhPadrao || remotoMaisRecente) && remotoTemIgreja
+          ? {
+              ...stateAtual.igreja,
+              ...remoto.igreja,
+              chavePix: remoto.igreja.chavePix || stateAtual.igreja.chavePix,
+              whatsappSecretaria:
+                remoto.igreja.whatsappSecretaria || stateAtual.igreja.whatsappSecretaria,
+              pinSecretaria: remoto.igreja.pinSecretaria ?? stateAtual.igreja.pinSecretaria,
+              pinProfessores: remoto.igreja.pinProfessores ?? stateAtual.igreja.pinProfessores,
+            }
+          : {
+              ...remoto.igreja,
+              ...stateAtual.igreja,
+              chavePix: stateAtual.igreja.chavePix || remoto.igreja.chavePix,
+              whatsappSecretaria:
+                stateAtual.igreja.whatsappSecretaria || remoto.igreja.whatsappSecretaria,
+              pinSecretaria: stateAtual.igreja.pinSecretaria ?? remoto.igreja.pinSecretaria,
+              pinProfessores: stateAtual.igreja.pinProfessores ?? remoto.igreja.pinProfessores,
+            };
+
       return {
         success: true,
         state: {
           ...stateAtual,
           updatedAt: new Date().toISOString(),
+          igreja: igrejaMesclada,
           trimestres,
           classes,
           pessoas,

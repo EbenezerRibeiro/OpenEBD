@@ -106,6 +106,77 @@ export function isPedidoTardio(criadoEmIso: string, dataLimitePedido: string): b
   return criado.getTime() > limite.getTime();
 }
 
+function toIsoDateLocal(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Calcula automaticamente as 3 datas-chave de um trimestre da EBD:
+ * - 1ª Aula: 1º domingo do mês inicial do trimestre (Jan, Abr, Jul ou Out)
+ * - Previsão de chegada: domingo anterior à 1ª aula (-7 dias)
+ * - Data limite de pedidos: 3 semanas antes da 1ª aula (-21 dias)
+ */
+export function calcularDatasTrimestre(ano: number, numero: number): {
+  nome: string;
+  ano: number;
+  numero: 1 | 2 | 3 | 4;
+  dataLimitePedido: string;
+  dataPrevisaoChegada: string;
+  dataInicioAulas: string;
+} {
+  const numSeguro = (Math.min(4, Math.max(1, Math.round(numero) || 1))) as 1 | 2 | 3 | 4;
+  const mesInicio = (numSeguro - 1) * 3; // 0=Jan, 3=Abr, 6=Jul, 9=Out
+  const primeiroDiaMes = new Date(ano, mesInicio, 1);
+  const offsetDomingo = (7 - primeiroDiaMes.getDay()) % 7;
+  const primeiraAula = new Date(ano, mesInicio, 1 + offsetDomingo);
+
+  const previsaoChegada = new Date(primeiraAula);
+  previsaoChegada.setDate(primeiraAula.getDate() - 7);
+
+  const limitePedido = new Date(primeiraAula);
+  limitePedido.setDate(primeiraAula.getDate() - 21);
+
+  return {
+    nome: `${numSeguro}º Trimestre ${ano}`,
+    ano,
+    numero: numSeguro,
+    dataLimitePedido: toIsoDateLocal(limitePedido),
+    dataPrevisaoChegada: toIsoDateLocal(previsaoChegada),
+    dataInicioAulas: toIsoDateLocal(primeiraAula),
+  };
+}
+
+/**
+ * Gera os 4 trimestres de um ano inteiro (pulando os que já existem para aquele ano/número).
+ */
+export function gerarTrimestresDoAno(
+  ano: number,
+  existentes: Trimestre[] = [],
+  descontoEditoraPercent = 20,
+): Trimestre[] {
+  const chavesExistentes = new Set(
+    existentes.filter(isNotDeleted).map((t) => `${t.ano}-${t.numero}`),
+  );
+  const temAtivo = existentes.some((t) => isNotDeleted(t) && t.ativo);
+  const novos: Trimestre[] = [];
+
+  for (const num of [1, 2, 3, 4] as const) {
+    if (chavesExistentes.has(`${ano}-${num}`)) continue;
+    const datas = calcularDatasTrimestre(ano, num);
+    novos.push(
+      criarTrimestre({
+        ...datas,
+        descontoEditoraPercent,
+        ativo: !temAtivo && novos.length === 0,
+      }),
+    );
+  }
+  return novos;
+}
+
 export function criarTrimestre(input: {
   nome: string;
   ano: number;
@@ -705,6 +776,30 @@ export function gerarMensagemWhatsApp(
       `Prazo para fechamento do pedido: *${prazo}*${pixInfo}`,
       '',
       'Assim que realizar o pagamento, pode nos avisar por aqui. Deus abençoe!',
+    ].join('\n');
+  }
+
+  if (tipo === 'recibo') {
+    const valorTotalNum = calcularValorPedido(pedido);
+    const ehParcial = pedido.statusPagamento === 'Parcial';
+    const valorRecebido = ehParcial
+      ? formatBRL(pedido.valorPago ?? 0)
+      : total;
+    const restante = Math.max(0, valorTotalNum - (pedido.valorPago ?? 0));
+    const linhaSaldo = ehParcial
+      ? `Saldo restante: *${formatBRL(restante)}*`
+      : 'Status: *Quitado ✓*';
+
+    return [
+      `Olá, *${pedido.responsavelNome}*! Paz do Senhor!`,
+      `Confirmamos o recebimento do pagamento das suas revistas da EBD (${nomeTri}) — ${igreja.nome}:`,
+      '',
+      resumoItens,
+      '',
+      `Valor recebido: *${valorRecebido}* (${pedido.formaPagamento})`,
+      linhaSaldo,
+      '',
+      'Muito obrigado! Assim que as revistas chegarem, avisaremos por aqui. Deus abençoe!',
     ].join('\n');
   }
 

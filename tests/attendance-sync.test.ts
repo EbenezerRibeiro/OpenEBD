@@ -7,12 +7,14 @@ import {
   criarTrimestre,
 } from '../src/domain/business.ts';
 import {
+  aplicarMatriculasDePedidos,
   calcularRelatorioDominical,
   calcularTermometroClasse,
   criarClasse,
   criarPessoa,
   detectarAlertasEvasao,
   detectarVisitantesParaConversao,
+  encontrarPendenciasMatriculaTrimestre,
   gerarTextoRelatorioDominical,
   getRevistasPendentesParaPessoa,
   upsertChamada,
@@ -276,5 +278,139 @@ describe('Attendance, Intelligence & Sync LWW', () => {
 
     const txt = gerarTextoRelatorioDominical(rel, state.igreja.nome, tri.nome);
     expect(txt).toContain('Justificados: *1*');
+  });
+
+  it('contabiliza membros não matriculados separadamente no relatório dominical', () => {
+    const { state, tri, clsAdultos } = buildAttendanceFixture();
+    const naoMat = criarPessoa({
+      nome: 'Marcos Vinícius',
+      whatsapp: '11977776666',
+      classeId: clsAdultos.id,
+      papel: 'nao_matriculado',
+    });
+    state.pessoas.push(naoMat);
+    state.chamadas = upsertChamada(state.chamadas, {
+      trimestreId: tri.id,
+      dataDomingo: '2027-02-28',
+      classeId: clsAdultos.id,
+      pessoaId: naoMat.id,
+      presente: true,
+      trouxeBiblia: true,
+      trouxeRevista: false,
+    });
+
+    const rel = calcularRelatorioDominical(state, tri.id, '2027-02-28');
+    expect(rel.naoMatriculadosPresentes).toBe(1);
+    expect(rel.visitantesPresentes).toBe(0);
+    expect(rel.totalMatriculados).toBe(3); // não entra na conta de matriculados
+    const adultosRel = rel.porClasse.find((c) => c.classeId === clsAdultos.id);
+    expect(adultosRel?.naoMatriculados).toBe(1);
+
+    const txt = gerarTextoRelatorioDominical(rel, state.igreja.nome, tri.nome);
+    expect(txt).toContain('Não matriculados: *1*');
+    expect(txt).toContain('+1 não mat.');
+  });
+
+  it('detecta compradores sem matrícula e matricula em lote na turma correspondente', () => {
+    const { state, tri } = buildAttendanceFixture();
+    const catAdultos = {
+      id: createId('cat'),
+      trimestreId: tri.id,
+      classe: 'Adultos',
+      edicao: 'Aluno',
+      precoCusto: 8,
+      precoVenda: 12,
+      ativo: true,
+      createdAt: new Date().toISOString(),
+    };
+    state.catalogo.push(catAdultos);
+
+    const pedidoAvulso = criarPedido({
+      trimestre: tri,
+      responsavelNome: 'Albetisa Silva',
+      responsavelWhatsapp: '11988881111',
+      formaPagamento: 'PIX',
+      itens: [{ catalogo: catAdultos, quantidade: 1 }],
+    });
+    state.pedidos.push(pedidoAvulso);
+
+    const pendencias = encontrarPendenciasMatriculaTrimestre(state, tri.id);
+    expect(pendencias).toHaveLength(1);
+    expect(pendencias[0]!.nome).toBe('Albetisa Silva');
+    expect(pendencias[0]!.classeNome).toBe('Adultos');
+
+    const atualizado = aplicarMatriculasDePedidos(state, pendencias);
+    const novaPessoa = atualizado.pessoas.find((p) => p.nome === 'Albetisa Silva');
+    expect(novaPessoa).toBeDefined();
+    expect(novaPessoa?.papel).toBe('aluno');
+
+    // Após matricular, não deve mais constar como pendente
+    expect(encontrarPendenciasMatriculaTrimestre(atualizado, tri.id)).toHaveLength(0);
+  });
+
+  it('vincula professor a outra turma que leciona mantendo classe de membro', () => {
+    const { clsAdultos, clsJovens } = buildAttendanceFixture();
+
+    const profOutraTurma = criarPessoa({
+      nome: 'Pr. Leandro',
+      whatsapp: '11966665555',
+      classeId: clsAdultos.id,
+      classeLecionaId: clsJovens.id,
+      papel: 'professor',
+    });
+    expect(profOutraTurma.classeId).toBe(clsAdultos.id);
+    expect(profOutraTurma.classeLecionaId).toBe(clsJovens.id);
+
+    const profMesmaTurma = criarPessoa({
+      nome: 'Prof. Carlos',
+      whatsapp: '11955554444',
+      classeId: clsAdultos.id,
+      classeLecionaId: clsAdultos.id,
+      papel: 'professor',
+    });
+    expect(profMesmaTurma.classeLecionaId).toBeUndefined();
+
+    const alunoComCampo = criarPessoa({
+      nome: 'João',
+      whatsapp: '',
+      classeId: clsAdultos.id,
+      classeLecionaId: clsJovens.id,
+      papel: 'aluno',
+    });
+    expect(alunoComCampo.classeLecionaId).toBeUndefined();
+  });
+
+  it('mescla dados da igreja em aparelho novo e inclui professor via classeLecionaId no micro-pacote', () => {
+    const { state, tri, clsAdultos, clsJovens } = buildAttendanceFixture();
+    state.igreja = {
+      nome: 'AD Parque Pavan',
+      chavePix: 'pix@adpavan.org',
+      whatsappSecretaria: '11999990000',
+      pinSecretaria: '1234',
+    };
+    const profJovens = criarPessoa({
+      nome: 'Raquel Gomes',
+      whatsapp: '11988887777',
+      classeId: clsAdultos.id,
+      classeLecionaId: clsJovens.id,
+      papel: 'professor',
+    });
+    state.pessoas.push(profJovens);
+
+    // 1. Micro-pacote de Jovens deve incluir a professora de Adultos que leciona em Jovens
+    const microRaw = exportarMicroPacoteDomingo(state, tri.id, '2027-01-10', clsJovens.id);
+    const microParsed = JSON.parse(microRaw) as { pessoas: Array<{ id: string }> };
+    expect(microParsed.pessoas.some((p) => p.id === profJovens.id)).toBe(true);
+
+    // 2. Sync completo em aparelho vazio deve trazer os dados da igreja (PIX, nome, PIN)
+    const aparelhoVazio = createEmptyState();
+    const res = importarEMesclarPacote(aparelhoVazio, JSON.stringify(state));
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.state.igreja.nome).toBe('AD Parque Pavan');
+      expect(res.state.igreja.chavePix).toBe('pix@adpavan.org');
+      expect(res.state.igreja.whatsappSecretaria).toBe('11999990000');
+      expect(res.state.igreja.pinSecretaria).toBe('1234');
+    }
   });
 });

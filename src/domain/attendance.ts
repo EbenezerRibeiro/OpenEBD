@@ -5,6 +5,7 @@ import type {
   ChamadaRegistro,
   ClasseEBD,
   PapelPessoa,
+  Pedido,
   Pessoa,
   RelatorioClasseDomingo,
   RelatorioDominical,
@@ -66,16 +67,24 @@ export function criarPessoa(input: {
   nome: string;
   whatsapp: string;
   classeId: string;
+  classeLecionaId?: string;
   papel: PapelPessoa;
   responsavelFinanceiroId?: string;
   ativo?: boolean;
 }): Pessoa {
   const agora = new Date().toISOString();
+  const classeLeciona =
+    input.papel === 'professor' &&
+    input.classeLecionaId &&
+    input.classeLecionaId !== input.classeId
+      ? input.classeLecionaId
+      : undefined;
   return {
     id: createId('pes'),
     nome: input.nome.trim(),
     whatsapp: limparTelefone(input.whatsapp),
     classeId: input.classeId,
+    classeLecionaId: classeLeciona,
     papel: input.papel,
     responsavelFinanceiroId: input.responsavelFinanceiroId || undefined,
     ativo: input.ativo ?? true,
@@ -296,7 +305,10 @@ export function detectarVisitantesParaConversao(
   const sugestoes: VisitanteConversao[] = [];
 
   for (const pessoa of state.pessoas.filter(
-    (p) => isNotDeleted(p) && p.ativo && p.papel === 'visitante',
+    (p) =>
+      isNotDeleted(p) &&
+      p.ativo &&
+      (p.papel === 'visitante' || p.papel === 'nao_matriculado'),
   )) {
     const datasPresente = new Set(
       state.chamadas
@@ -341,6 +353,7 @@ export function calcularRelatorioDominical(
   let justificados = 0;
   let ausentes = 0;
   let visitantesPresentes = 0;
+  let naoMatriculadosPresentes = 0;
   let biblias = 0;
   let revistas = 0;
   let ofertasTotal = 0;
@@ -365,6 +378,17 @@ export function calcularRelatorioDominical(
         )
         .map((p) => p.id),
     );
+    const naoMatClsIds = new Set(
+      state.pessoas
+        .filter(
+          (p) =>
+            isNotDeleted(p) &&
+            p.ativo &&
+            p.classeId === cls.id &&
+            p.papel === 'nao_matriculado',
+        )
+        .map((p) => p.id),
+    );
 
     const regsCls = chamadasDia.filter((ch) => ch.classeId === cls.id);
     const presAlunos = regsCls.filter(
@@ -375,6 +399,9 @@ export function calcularRelatorioDominical(
     ).length;
     const presVis = regsCls.filter(
       (r) => r.presente && visitantesClsIds.has(r.pessoaId),
+    ).length;
+    const presNaoMat = regsCls.filter(
+      (r) => r.presente && naoMatClsIds.has(r.pessoaId),
     ).length;
     const ausCls = Math.max(0, alunosCls.length - presAlunos - justAlunos);
     const bibCls = regsCls.filter((r) => r.presente && r.trouxeBiblia).length;
@@ -388,6 +415,7 @@ export function calcularRelatorioDominical(
     justificados += justAlunos;
     ausentes += ausCls;
     visitantesPresentes += presVis;
+    naoMatriculadosPresentes += presNaoMat;
     biblias += bibCls;
     revistas += revCls;
     ofertasTotal += ofertaCls;
@@ -400,6 +428,7 @@ export function calcularRelatorioDominical(
       justificados: justAlunos,
       ausentes: ausCls,
       visitantes: presVis,
+      naoMatriculados: presNaoMat,
       biblias: bibCls,
       revistas: revCls,
       oferta: ofertaCls,
@@ -416,6 +445,7 @@ export function calcularRelatorioDominical(
     justificados,
     ausentes,
     visitantesPresentes,
+    naoMatriculadosPresentes,
     percentualPresenca,
     biblias,
     revistas,
@@ -438,12 +468,15 @@ export function gerarTextoRelatorioDominical(
     ...(rel.justificados > 0 ? [`📝 Justificados: *${rel.justificados}*`] : []),
     `❌ Ausentes: *${rel.ausentes}*`,
     `🙋 Visitantes: *${rel.visitantesPresentes}*`,
+    ...(rel.naoMatriculadosPresentes > 0
+      ? [`🙌 Não matriculados: *${rel.naoMatriculadosPresentes}*`]
+      : []),
     `📖 Bíblias: *${rel.biblias}* | 📘 Revistas: *${rel.revistas}*`,
     `💰 Oferta Total: *${formatBRL(rel.ofertasTotal)}*`,
   ];
 
   const classesComMovimento = rel.porClasse.filter(
-    (c) => c.matriculados > 0 || c.visitantes > 0 || c.oferta > 0,
+    (c) => c.matriculados > 0 || c.visitantes > 0 || c.naoMatriculados > 0 || c.oferta > 0,
   );
   if (classesComMovimento.length > 0) {
     linhas.push('', '*Por Classe:*');
@@ -451,6 +484,7 @@ export function gerarTextoRelatorioDominical(
       linhas.push(
         `• ${c.classeNome}: ${c.presentes}/${c.matriculados} pres.` +
           (c.visitantes > 0 ? `, +${c.visitantes} vis.` : '') +
+          (c.naoMatriculados > 0 ? `, +${c.naoMatriculados} não mat.` : '') +
           (c.oferta > 0 ? `, ${formatBRL(c.oferta)}` : ''),
       );
     }
@@ -485,4 +519,201 @@ export function upsertChamada(
       updatedAt: agora,
     },
   ];
+}
+
+export interface PendenciaMatriculaPedido {
+  chave: string;
+  pedidoId: string;
+  nome: string;
+  whatsapp: string;
+  classeNome: string;
+  classeId?: string;
+  papelSugerido: 'aluno' | 'professor';
+  pessoaExistenteId?: string;
+  motivo: 'nao_cadastrado' | 'nao_matriculado';
+}
+
+function normalizarNome(s: string): string {
+  return s
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function encontrarClassePorNome(classes: ClasseEBD[], nomeRevista: string): ClasseEBD | undefined {
+  const alvo = normalizarNome(nomeRevista);
+  if (!alvo) return undefined;
+  return (
+    classes.find((c) => isNotDeleted(c) && normalizarNome(c.nome) === alvo) ??
+    classes.find(
+      (c) =>
+        isNotDeleted(c) &&
+        (normalizarNome(c.nome).includes(alvo) || alvo.includes(normalizarNome(c.nome))),
+    )
+  );
+}
+
+/**
+ * Identifica compradores/destinatários de um pedido que ainda não estão matriculados
+ * como aluno/professor na chamada.
+ */
+export function encontrarPendenciasMatriculaDoPedido(
+  state: AppState,
+  pedido: Pedido,
+): PendenciaMatriculaPedido[] {
+  if (pedido.statusPagamento === 'Cancelado') return [];
+
+  const pessoasAtivas = state.pessoas.filter((p) => isNotDeleted(p) && p.ativo);
+  const classesAtivas = state.classes.filter((c) => isNotDeleted(c) && c.ativo);
+  const vistas = new Set<string>();
+  const pendencias: PendenciaMatriculaPedido[] = [];
+
+  for (const item of pedido.itens) {
+    const nomeAlvo = (item.paraQuem?.trim() || pedido.responsavelNome).trim();
+    if (!nomeAlvo) continue;
+    const normNome = normalizarNome(nomeAlvo);
+    const normClasse = normalizarNome(item.classe);
+    const chave = `${normNome}::${normClasse}`;
+    if (vistas.has(chave)) continue;
+
+    const pessoaExistente =
+      (item.pessoaId ? pessoasAtivas.find((p) => p.id === item.pessoaId) : undefined) ??
+      (!item.paraQuem && pedido.responsavelId
+        ? pessoasAtivas.find((p) => p.id === pedido.responsavelId)
+        : undefined) ??
+      pessoasAtivas.find((p) => normalizarNome(p.nome) === normNome);
+
+    const papelSugerido: 'aluno' | 'professor' = item.edicao.toLowerCase().includes('mestre')
+      ? 'professor'
+      : 'aluno';
+
+    if (pessoaExistente && (pessoaExistente.papel === 'aluno' || pessoaExistente.papel === 'professor')) {
+      continue;
+    }
+
+    vistas.add(chave);
+    const cls = encontrarClassePorNome(classesAtivas, item.classe);
+    pendencias.push({
+      chave,
+      pedidoId: pedido.id,
+      nome: nomeAlvo,
+      whatsapp: item.paraQuem ? '' : pedido.responsavelWhatsapp,
+      classeNome: cls?.nome ?? item.classe,
+      classeId: cls?.id,
+      papelSugerido,
+      pessoaExistenteId: pessoaExistente?.id,
+      motivo: pessoaExistente ? 'nao_matriculado' : 'nao_cadastrado',
+    });
+  }
+
+  return pendencias;
+}
+
+export function encontrarPendenciasMatriculaTrimestre(
+  state: AppState,
+  trimestreId?: string,
+): PendenciaMatriculaPedido[] {
+  if (!trimestreId) return [];
+  const pedidosAtivos = state.pedidos.filter(
+    (p) => p.trimestreId === trimestreId && isNotDeleted(p) && p.statusPagamento !== 'Cancelado',
+  );
+  const mapa = new Map<string, PendenciaMatriculaPedido>();
+  for (const ped of pedidosAtivos) {
+    for (const pend of encontrarPendenciasMatriculaDoPedido(state, ped)) {
+      if (!mapa.has(pend.chave)) {
+        mapa.set(pend.chave, pend);
+      }
+    }
+  }
+  return Array.from(mapa.values());
+}
+
+/**
+ * Matricula em lote (ou individual) pessoas originadas de pedidos nas suas turmas correspondentes.
+ */
+export function aplicarMatriculasDePedidos(
+  state: AppState,
+  pendencias: PendenciaMatriculaPedido[],
+): AppState {
+  if (pendencias.length === 0) return state;
+
+  const agora = new Date().toISOString();
+  const novasClasses = [...state.classes];
+  const novasPessoas = [...state.pessoas];
+  const pessoaIdPorChave = new Map<string, string>();
+
+  for (const pend of pendencias) {
+    let cls = pend.classeId
+      ? novasClasses.find((c) => c.id === pend.classeId && isNotDeleted(c))
+      : encontrarClassePorNome(novasClasses, pend.classeNome);
+
+    if (!cls) {
+      cls = criarClasse({ nome: pend.classeNome || 'Geral', ativo: true });
+      novasClasses.push(cls);
+    }
+
+    if (pend.pessoaExistenteId) {
+      const idx = novasPessoas.findIndex((p) => p.id === pend.pessoaExistenteId);
+      if (idx >= 0) {
+        const atual = novasPessoas[idx]!;
+        novasPessoas[idx] = {
+          ...atual,
+          papel: pend.papelSugerido,
+          classeId: atual.classeId || cls.id,
+          whatsapp: atual.whatsapp || limparTelefone(pend.whatsapp),
+          updatedAt: agora,
+        };
+        pessoaIdPorChave.set(pend.chave, atual.id);
+        continue;
+      }
+    }
+
+    const normNome = normalizarNome(pend.nome);
+    const jaCriada = novasPessoas.find(
+      (p) => isNotDeleted(p) && p.ativo && normalizarNome(p.nome) === normNome,
+    );
+    if (jaCriada) {
+      pessoaIdPorChave.set(pend.chave, jaCriada.id);
+      continue;
+    }
+
+    const novaPessoa = criarPessoa({
+      nome: pend.nome,
+      whatsapp: pend.whatsapp,
+      classeId: cls.id,
+      papel: pend.papelSugerido,
+    });
+    novasPessoas.push(novaPessoa);
+    pessoaIdPorChave.set(pend.chave, novaPessoa.id);
+  }
+
+  // Vincula os IDs criados aos pedidos correspondentes para cruzamento automático na Chamada
+  const pedidosAtualizados = state.pedidos.map((ped) => {
+    let mudou = false;
+    let responsavelId = ped.responsavelId;
+    const itens = ped.itens.map((it) => {
+      const nomeAlvo = (it.paraQuem?.trim() || ped.responsavelNome).trim();
+      const chave = `${normalizarNome(nomeAlvo)}::${normalizarNome(it.classe)}`;
+      const pid = pessoaIdPorChave.get(chave);
+      if (!pid) return it;
+      if (!it.paraQuem && !responsavelId) {
+        responsavelId = pid;
+        mudou = true;
+      }
+      if (it.pessoaId !== pid) {
+        mudou = true;
+        return { ...it, pessoaId: pid };
+      }
+      return it;
+    });
+    return mudou ? { ...ped, responsavelId, itens, atualizadoEm: agora } : ped;
+  });
+
+  return {
+    ...state,
+    classes: novasClasses,
+    pessoas: novasPessoas,
+    pedidos: pedidosAtualizados,
+  };
 }

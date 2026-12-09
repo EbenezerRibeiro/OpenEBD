@@ -3,6 +3,7 @@ import {
   CATALOGO_PADRAO_CBAD,
   agruparCompraLivraria,
   buildWhatsAppUrl,
+  calcularDatasTrimestre,
   calcularTotais,
   calcularValorPedido,
   createEmptyState,
@@ -16,6 +17,7 @@ import {
   gerarMensagemWhatsApp,
   gerarTextoCompraLivraria,
   gerarTextoPrestacaoContas,
+  gerarTrimestresDoAno,
   importJSON,
   isCatalogoAtivo,
   isPedidoTardio,
@@ -495,5 +497,27 @@ describe('OpenEBD Domain Business Rules', () => {
     expect(compararSemver('v2.0.0', '1.9.9')).toBeGreaterThan(0);
     expect(compararSemver('v1.0.0', '1.0.0')).toBe(0);
     expect(compararSemver('v0.9.9', '1.0.0')).toBeLessThan(0);
+  });
+
+  it('calcula automaticamente as datas-chave dos 4 trimestres de 2027 sem duplicar', () => {
+    const t1 = calcularDatasTrimestre(2027, 1);
+    expect(t1.nome).toBe('1º Trimestre 2027');
+    expect(t1.dataInicioAulas).toBe('2027-01-03'); // 1º domingo de jan/2027
+    expect(t1.dataPrevisaoChegada).toBe('2026-12-27');
+    expect(t1.dataLimitePedido).toBe('2026-12-13');
+
+    const todos2027 = gerarTrimestresDoAno(2027);
+    expect(todos2027).toHaveLength(4);
+    expect(todos2027.map((t) => t.dataInicioAulas)).toEqual([
+      '2027-01-03',
+      '2027-04-04',
+      '2027-07-04',
+      '2027-10-03',
+    ]);
+    expect(todos2027[0]!.ativo).toBe(true);
+    expect(todos2027[1]!.ativo).toBe(false);
+
+    // Não duplica trimestres já existentes
+    expect(gerarTrimestresDoAno(2027, todos2027)).toHaveLength(0);
   });
 });
