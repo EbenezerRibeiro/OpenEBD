@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
-  BookOpen,
   ChevronsUpDown,
   ClipboardCheck,
   Cloud,
@@ -16,7 +15,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import logoUrl from '../assets/openebd_logo.png';
+import logoUrl from '../assets/openebd_mark.png';
 import { diasAteDataLimite, formatDataBR, isNotDeleted } from '../domain/business.ts';
 import {
   getStoredTheme,
@@ -327,9 +326,11 @@ export function AppShell({
         <header className="md:hidden sticky top-0 z-20 safe-top bg-surface-bright/85 backdrop-blur-xl border-b border-outline-variant/70 print:hidden">
           <div className="flex items-center justify-between gap-2 px-4 pb-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-lg bg-primary-container/60 text-primary flex items-center justify-center shrink-0">
-                <BookOpen className="w-4 h-4" />
-              </span>
+              <img
+                src={logoUrl}
+                alt="Logo OpenEBD"
+                className="w-8 h-8 rounded-lg object-contain border border-outline-variant/60 bg-white shrink-0"
+              />
               <span className="font-headline text-headline-sm font-bold tracking-tight text-on-surface truncate">
                 {currentNavLabel}
               </span>

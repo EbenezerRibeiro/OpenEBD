@@ -2,13 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   Check,
   HardDriveDownload,
   KeyRound,
   Sparkles,
   Upload,
 } from 'lucide-react';
+import logoMarkUrl from '../assets/openebd_mark.png';
 import {
   calcularDatasTrimestre,
   criarTrimestre,
@@ -247,9 +247,11 @@ export function InitialSetupPage({
 
           {/* Header */}
           <header className="space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-primary-container/60 text-primary flex items-center justify-center">
-              <BookOpen className="w-6 h-6" />
-            </div>
+            <img
+              src={logoMarkUrl}
+              alt="Logo OpenEBD"
+              className="w-12 h-12 rounded-2xl object-contain border border-outline-variant bg-white"
+            />
             <h1
               id="onboarding-title"
               className="font-display text-headline-lg text-on-surface"

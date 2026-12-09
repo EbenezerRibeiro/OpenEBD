@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://openebd.ebenezercode.dev/sitemap.xml

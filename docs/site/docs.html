@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+
+<html class="scroll-smooth" lang="pt-BR"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>OpenEBD Docs — Instalação e Primeiros Passos</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed": "#002109",
+            "inverse-on-surface": "#f0f0f2",
+            "inverse-surface": "#2f3132",
+            "on-tertiary-fixed": "#301400",
+            "tertiary-fixed": "#ffdcc4",
+            "secondary": "#006e2e",
+            "secondary-fixed": "#93f9a2",
+            "primary-fixed-dim": "#adc6ff",
+            "inverse-primary": "#adc6ff",
+            "outline": "#727784",
+            "on-secondary-container": "#007431",
+            "surface-container-high": "#e8e8ea",
+            "primary-container": "#0058bc",
+            "surface-variant": "#e2e2e4",
+            "on-primary-fixed": "#001a41",
+            "surface-container": "#eeeef0",
+            "on-tertiary-fixed-variant": "#703800",
+            "surface-bright": "#f9f9fb",
+            "on-error-container": "#93000a",
+            "on-secondary-fixed-variant": "#005321",
+            "surface": "#f9f9fb",
+            "surface-tint": "#095bbf",
+            "surface-container-highest": "#e2e2e4",
+            "on-secondary": "#ffffff",
+            "surface-container-low": "#f3f3f5",
+            "on-tertiary-container": "#ffcaa4",
+            "on-primary": "#ffffff",
+            "tertiary-fixed-dim": "#ffb781",
+            "primary": "#00418f",
+            "tertiary": "#6c3600",
+            "secondary-container": "#93f9a2",
+            "outline-variant": "#c2c6d5",
+            "on-error": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "error": "#ba1a1a",
+            "on-primary-fixed-variant": "#004494",
+            "on-primary-container": "#c3d4ff",
+            "error-container": "#ffdad6",
+            "tertiary-container": "#8f4900",
+            "background": "#f9f9fb",
+            "on-surface": "#1a1c1d",
+            "secondary-fixed-dim": "#77dc89",
+            "on-background": "#1a1c1d",
+            "primary-fixed": "#d8e2ff",
+            "on-surface-variant": "#424753",
+            "surface-dim": "#d9dadc",
+            "on-tertiary": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "1.5rem",
+            "space-md": "0.75rem",
+            "space-lg": "1rem",
+            "margin": "1rem",
+            "gutter": "0.75rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "label-md": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-lg": ["Geist"],
+            "headline-sm": ["Geist"],
+            "body-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-md": ["Geist"],
+            "label-lg": ["Inter"],
+            "body-sm": ["Inter"],
+            "title-lg": ["Inter"],
+            "title-md": ["Inter"]
+          },
+          "fontSize": {
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "label-lg": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "title-lg": ["17px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "title-md": ["15px", { "lineHeight": "20px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    /* Custom subtle scrollbars for sidebars */
+    .docs-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .docs-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .docs-scroll::-webkit-scrollbar-thumb {
+      background: #e2e2e4;
+      border-radius: 9999px;
+    }
+  </style>
+  <link rel="icon" type="image/png" href="./logo-mark.png" />
+  <meta name="description" content="Guia completo passo a passo para instalar e usar o OpenEBD na sua igreja: chamada, pedidos, 2 caixas, Google Drive e Turso." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Documentação — OpenEBD Docs" />
+  <meta property="og:description" content="Guia completo passo a passo para instalar e usar o OpenEBD na sua igreja: chamada, pedidos, 2 caixas, Google Drive e Turso." />
+  <meta property="og:url" content="https://openebd.ebenezercode.dev/docs.html" />
+  <meta property="og:image" content="https://openebd.ebenezercode.dev/logo.png" />
+  <meta name="twitter:card" content="summary" />
+</head>
+<body class="bg-surface text-on-surface font-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Top Navbar Fixa -->
+<header class="fixed top-0 left-0 right-0 z-50 h-16 bg-surface-container-lowest/85 backdrop-blur-xl border-b border-outline-variant/50">
+<div class="max-w-[1440px] mx-auto h-full px-4 md:px-6 flex items-center justify-between gap-4">
+<!-- Esquerda: Logo OpenEBD + badge Docs v1.1 -->
+<div class="flex items-center gap-3 shrink-0">
+<a class="flex items-center gap-2.5 group" href="./privacidade.html">
+<img src="./logo-mark.png" alt="OpenEBD" class="w-8 h-8 rounded-lg object-contain border border-outline-variant/50 bg-white shrink-0" />
+<span class="font-title-lg text-title-lg font-bold tracking-tight text-on-surface">OpenEBD</span>
+</a>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary-fixed/60 text-primary font-label-sm text-label-sm border border-primary/10">
+          Docs v1.1
+        </span>
+</div>
+<!-- Centro: Barra de busca rápida -->
+<div class="hidden md:flex flex-1 max-w-md mx-4">
+<div class="relative w-full">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full h-9 pl-9 pr-14 rounded-lg bg-surface-container-low border border-outline-variant/60 text-on-surface placeholder:text-on-surface-variant font-body-sm text-body-sm focus:bg-surface-container-lowest focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none transition-all" id="docs-search-input" placeholder="Buscar na documentação..." type="text"/>
+<kbd class="absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/70 text-on-surface-variant font-label-sm text-label-sm">
+            ⌘K
+          </kbd>
+</div>
+</div>
+<!-- Direita: Links e Botões -->
+<nav class="flex items-center gap-2 sm:gap-4 shrink-0">
+<a class="hidden lg:inline-flex font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors px-2 py-1" href="./privacidade.html">
+          Início
+        </a>
+<a class="hidden lg:inline-flex font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors px-2 py-1" href="./privacidade.html">
+          Privacidade
+        </a>
+<a class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 text-on-surface font-label-lg text-label-lg transition-colors" href="https://github.com/EbenezerRibeiro/OpenEBD/issues" rel="noopener noreferrer" target="_blank">
+<span class="material-symbols-outlined text-[17px]">code</span>
+<span>GitHub</span>
+</a>
+<a class="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-lg text-label-lg transition-colors" href="#instalacao">
+<span class="material-symbols-outlined text-[17px]">download</span>
+<span>Baixar App</span>
+</a>
+</nav>
+</div>
+</header>
+<!-- Layout em 3 Colunas -->
+<div class="max-w-[1440px] mx-auto pt-16 px-4 md:px-6 flex justify-between gap-8">
+<!-- Coluna Esquerda: Sidebar de navegação w-64 sticky -->
+<aside class="hidden lg:block w-64 shrink-0">
+<div class="sticky top-20 h-[calc(100vh-5.5rem)] overflow-y-auto docs-scroll pr-2 pb-10 space-y-6">
+<!-- Seção: PRIMEIROS PASSOS -->
+<div>
+<h3 class="px-3 mb-2 font-label-sm text-label-sm text-on-surface-variant tracking-wider uppercase">
+            PRIMEIROS PASSOS
+          </h3>
+<ul class="space-y-0.5">
+<li>
+<a class="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary-fixed/45 text-primary font-label-lg text-label-lg border border-primary/10" href="#visao-geral">
+<span class="w-1.5 h-1.5 rounded-full bg-primary shrink-0"></span>
+<span>Instalação (Windows &amp; Android)</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-2 px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-body-sm text-body-sm transition-colors" href="#instalacao">
+<span>Configuração Inicial (3 passos)</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-2 px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-body-sm text-body-sm transition-colors" href="#perfis-acesso">
+<span>Perfis de Acesso e PINs</span>
+</a>
+</li>
+</ul>
+</div>
+<!-- Seção: DIA A DIA DA EBD -->
+<div>
+<h3 class="px-3 mb-2 font-label-sm text-label-sm text-on-surface-variant tracking-wider uppercase">
+            DIA A DIA DA EBD
+          </h3>
+<ul class="space-y-0.5">
+<li>
+<a class="flex items-center gap-2 px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-body-sm text-body-sm transition-colors" href="#fluxo-domingo">
+<span>Pessoas, Classes e Professores</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-2 px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-body-sm text-body-sm transition-colors" href="#chamada-domingo">
+<span>Chamada de Domingo e Histórico</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-2 px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-body-sm text-body-sm transition-colors" href="#pedidos-revistas">
+<span>Pedidos de Revistas e Trimestre Futuro</span>
+</a>
+</li>
+</ul>
+</div>
+<!-- Seção: GESTÃO E NUVEM -->
+<div>
+<h3 class="px-3 mb-2 font-label-sm text-label-sm text-on-surface-variant tracking-wider uppercase">
+            GESTÃO E NUVEM
+          </h3>
+<ul class="space-y-0.5">
+<li>
+<a class="flex items-center gap-2 px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-body-sm text-body-sm transition-colors" href="#livraria-caixas">
+<span>Livraria &amp; Finanças (2 Caixas)</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-2 px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-body-sm text-body-sm transition-colors" href="#proximos-passos">
+<span>Página Pública no Site (WhatsApp)</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-2 px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-body-sm text-body-sm transition-colors" href="#proximos-passos">
+<span>Backup no Google Drive e Turso</span>
+</a>
+</li>
+<li>
+<a class="flex items-center gap-2 px-3 py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-body-sm text-body-sm transition-colors" href="#proximos-passos">
+<span>Convite da Equipe por QR Code</span>
+</a>
+</li>
+</ul>
+</div>
+</div>
+</aside>
+<!-- Coluna Central: Conteúdo principal centralizado max-w-3xl -->
+<main class="flex-1 min-w-0 max-w-3xl mx-auto py-8 md:py-10 pb-20">
+<!-- Breadcrumb -->
+<nav aria-label="Breadcrumb" class="flex items-center gap-2 mb-4 font-label-md text-label-md text-on-surface-variant">
+<a class="hover:text-on-surface transition-colors" href="./">Primeiros Passos</a>
+<span class="material-symbols-outlined text-[16px]">chevron_right</span>
+<span class="text-primary font-medium">Instalação (Windows &amp; Android)</span>
+</nav>
+<!-- Visão Geral / Hero do Artigo -->
+<section class="scroll-mt-24 mb-10" id="visao-geral">
+<h1 class="font-headline-lg text-headline-lg text-on-surface mb-3">
+          Instalação e Primeiros Passos no OpenEBD
+        </h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant leading-relaxed">
+          O OpenEBD foi projetado para a realidade das igrejas brasileiras: funciona <strong class="font-semibold text-on-surface">100% offline-first</strong> no computador da secretaria (<span class="font-mono text-body-sm bg-surface-container-low px-1.5 py-0.5 rounded border border-outline-variant/50">.exe</span> para Windows), no celular dos professores (<span class="font-mono text-body-sm bg-surface-container-low px-1.5 py-0.5 rounded border border-outline-variant/50">.apk</span> para Android) ou direto no navegador Web.
+        </p>
+</section>
+<!-- Callout de Dica (fundo azul suave) -->
+<div class="mb-10 p-4 rounded-xl bg-primary-fixed/35 border border-primary/20 flex gap-3.5 items-start">
+<span class="material-symbols-outlined text-primary text-[22px] mt-0.5 shrink-0">tips_and_updates</span>
+<div>
+<h4 class="font-title-md text-title-md text-primary mb-1">Dica: Funciona sem internet no domingo de manhã</h4>
+<p class="font-body-md text-body-md text-on-surface-variant">
+            Todas as chamadas, ofertas e vendas da livraria são gravadas localmente no banco de dados do aparelho. Se a igreja estiver sem Wi-Fi ou sinal de celular durante a aula, o app continua operando normalmente e sincroniza os dados assim que a conexão retornar.
+          </p>
+</div>
+</div>
+<!-- Seção: Instalação em 3 passos -->
+<section class="scroll-mt-24 mb-12" id="instalacao">
+<h2 class="font-headline-md text-headline-md text-on-surface mb-2">
+          Instalação em 3 passos na secretaria
+        </h2>
+<p class="font-body-md text-body-md text-on-surface-variant mb-6">
+          Siga a ordem abaixo para colocar o OpenEBD em funcionamento no computador principal da secretaria ou no tablet da coordenação.
+        </p>
+<div class="space-y-4">
+<!-- Passo 01 -->
+<div class="p-5 rounded-xl bg-surface-container-lowest border border-outline-variant/60 flex flex-col sm:flex-row gap-4 items-start">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed text-primary font-headline-sm text-headline-sm flex items-center justify-center shrink-0">
+              01
+            </div>
+<div class="flex-1">
+<div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+<h3 class="font-title-lg text-title-lg text-on-surface">Baixe o instalador oficial</h3>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm border border-outline-variant/50">Windows &amp; Android</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant mb-3">
+                Acesse a página de lançamentos e escolha o arquivo <strong class="text-on-surface font-medium">OpenEBD-Setup-v1.1.exe</strong> para o computador da secretaria ou <strong class="text-on-surface font-medium">OpenEBD-v1.1.apk</strong> para o celular dos professores.
+              </p>
+<div class="flex flex-wrap gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-md text-label-md border border-outline-variant/50">
+<span class="material-symbols-outlined text-[16px] text-primary">desktop_windows</span>
+                  Windows 10/11 (64-bit)
+                </span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-md text-label-md border border-outline-variant/50">
+<span class="material-symbols-outlined text-[16px] text-secondary">android</span>
+                  Android 8.0+
+                </span>
+</div>
+</div>
+</div>
+<!-- Passo 02 -->
+<div class="p-5 rounded-xl bg-surface-container-lowest border border-outline-variant/60 flex flex-col sm:flex-row gap-4 items-start">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed text-primary font-headline-sm text-headline-sm flex items-center justify-center shrink-0">
+              02
+            </div>
+<div class="flex-1">
+<h3 class="font-title-lg text-title-lg text-on-surface mb-1">Instale e abra o assistente inicial</h3>
+<p class="font-body-md text-body-md text-on-surface-variant">
+                No Windows, execute o instalador e clique em <em class="text-on-surface not-italic font-medium">Avançar</em>. No Android, permita a instalação de fontes confiáveis quando solicitado. Ao abrir o OpenEBD pela primeira vez, você verá a tela de boas-vindas para cadastrar o nome da sua igreja e o trimestre atual (ex: <span class="font-medium text-on-surface">1º Tri 2027</span>).
+              </p>
+</div>
+</div>
+<!-- Passo 03 -->
+<div class="p-5 rounded-xl bg-surface-container-lowest border border-outline-variant/60 flex flex-col sm:flex-row gap-4 items-start">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed text-primary font-headline-sm text-headline-sm flex items-center justify-center shrink-0">
+              03
+            </div>
+<div class="flex-1">
+<h3 class="font-title-lg text-title-lg text-on-surface mb-1">Defina os PINs e ative a equipe</h3>
+<p class="font-body-md text-body-md text-on-surface-variant">
+                Crie o PIN numérico de 4 dígitos para a <strong class="text-on-surface font-medium">Secretaria</strong> e o PIN para os <strong class="text-on-surface font-medium">Professores</strong>. Em seguida, você já pode cadastrar as primeiras classes ou gerar um QR Code para conectar os celulares da equipe.
+              </p>
+</div>
+</div>
+</div>
+</section>
+<!-- Callout de Atenção (fundo âmbar suave) -->
+<div class="mb-12 p-4 rounded-xl bg-tertiary-fixed/40 border border-tertiary-fixed-dim flex gap-3.5 items-start">
+<span class="material-symbols-outlined text-on-tertiary-fixed-variant text-[22px] mt-0.5 shrink-0">warning</span>
+<div>
+<h4 class="font-title-md text-title-md text-on-tertiary-fixed-variant mb-1">Atenção: Anote os PINs durante o setup inicial</h4>
+<p class="font-body-md text-body-md text-on-surface-variant">
+            Por segurança, os PINs de Secretaria e Professores não são exibidos em texto aberto após a configuração. Guarde-os em local seguro na secretaria da igreja para evitar bloqueios no domingo de manhã.
+          </p>
+</div>
+</div>
+<!-- Seção: Perfis de Acesso e PINs -->
+<section class="scroll-mt-24 mb-12" id="perfis-acesso">
+<h2 class="font-headline-md text-headline-md text-on-surface mb-2">
+          Perfis de Acesso e PINs
+        </h2>
+<p class="font-body-md text-body-md text-on-surface-variant mb-5">
+          O OpenEBD separa as responsabilidades da igreja em três níveis de acesso simples, sem exigir senhas complexas ou e-mails corporativos.
+        </p>
+<!-- Tabela Comparativa -->
+<div class="rounded-xl bg-surface-container-lowest border border-outline-variant/60 overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant/60">
+<th class="py-3 px-4 font-label-md text-label-md text-on-surface-variant">Perfil</th>
+<th class="py-3 px-4 font-label-md text-label-md text-on-surface-variant">Acesso</th>
+<th class="py-3 px-4 font-label-md text-label-md text-on-surface-variant">PIN necessário</th>
+<th class="py-3 px-4 font-label-md text-label-md text-on-surface-variant">Principais funções</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/50 font-body-sm text-body-sm">
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-3.5 px-4 font-title-md text-title-md text-on-surface">
+<span class="inline-flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+                      Secretaria
+                    </span>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">Total (Admin)</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary-fixed/60 text-primary font-label-sm text-label-sm">
+                      PIN Secretaria
+                    </span>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">
+                    Gestão completa de pessoas, classes, finanças (2 caixas), pedidos de revistas, backups e relatórios.
+                  </td>
+</tr>
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-3.5 px-4 font-title-md text-title-md text-on-surface">
+<span class="inline-flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+                      Professor
+                    </span>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">Restrito à(s) classe(s)</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-secondary-fixed/50 text-on-secondary-fixed-variant font-label-sm text-label-sm">
+                      PIN Professor
+                    </span>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">
+                    Realizar chamada de domingo, registrar visitantes, Bíblias/revistas trazidas e consultar histórico da turma.
+                  </td>
+</tr>
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-3.5 px-4 font-title-md text-title-md text-on-surface">
+<span class="inline-flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+                      Membro
+                    </span>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">Público / Leitura</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
+                      Não requer PIN
+                    </span>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">
+                    Visualizar página pública da EBD, horários das classes, avisos e solicitar revista pelo WhatsApp.
+                  </td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- Seção: Fluxo no domingo de manhã -->
+<section class="scroll-mt-24 mb-12" id="fluxo-domingo">
+<h2 class="font-headline-md text-headline-md text-on-surface mb-2">
+          Como usar cada tela na prática da igreja
+        </h2>
+<p class="font-body-md text-body-md text-on-surface-variant mb-6">
+          Conheça os três módulos principais que compõem a rotina semanal da Escola Bíblica Dominical.
+        </p>
+<div class="space-y-5">
+<!-- Bloco 1: Chamada de Domingo -->
+<div class="scroll-mt-24 p-5 rounded-xl bg-surface-container-lowest border border-outline-variant/60" id="chamada-domingo">
+<div class="flex items-center gap-3 mb-2.5">
+<div class="w-9 h-9 rounded-lg bg-primary-fixed/50 text-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">fact_check</span>
+</div>
+<h3 class="font-title-lg text-title-lg text-on-surface">Chamada de Domingo</h3>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+              Na aba <strong class="text-on-surface font-medium">Chamada</strong>, o professor seleciona a classe e marca rapidamente os alunos presentes com um toque. É possível registrar visitantes do dia, quantidade de Bíblias, revistas trazidas e a oferta da classe. Tudo fica salvo no histórico trimestral para geração automática do boletim de presença.
+            </p>
+</div>
+<!-- Bloco 2: Pedidos de Revistas -->
+<div class="scroll-mt-24 p-5 rounded-xl bg-surface-container-lowest border border-outline-variant/60" id="pedidos-revistas">
+<div class="flex items-center gap-3 mb-2.5">
+<div class="w-9 h-9 rounded-lg bg-primary-fixed/50 text-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">shopping_bag</span>
+</div>
+<h3 class="font-title-lg text-title-lg text-on-surface">Pedidos de Revistas</h3>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+              Antes do início de cada trimestre, use a aba <strong class="text-on-surface font-medium">Pedidos</strong> para consolidar a lista de revistas por classe (Adultos, Jovens, Adolescentes, Primários, etc.). O sistema calcula o total de exemplares de aluno e professor, controla quem já retirou e sinaliza pendências de pagamento.
+            </p>
+</div>
+<!-- Bloco 3: Livraria & 2 Caixas -->
+<div class="scroll-mt-24 p-5 rounded-xl bg-surface-container-lowest border border-outline-variant/60" id="livraria-caixas">
+<div class="flex items-center gap-3 mb-2.5">
+<div class="w-9 h-9 rounded-lg bg-primary-fixed/50 text-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
+</div>
+<h3 class="font-title-lg text-title-lg text-on-surface">Livraria &amp; Finanças (2 Caixas)</h3>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+              O OpenEBD separa automaticamente as entradas financeiras em <strong class="text-on-surface font-medium">2 caixas independentes</strong>: o <em class="not-italic font-medium text-on-surface">Caixa da EBD</em> (ofertas de domingo e missões) e o <em class="not-italic font-medium text-on-surface">Caixa da Livraria</em> (venda de revistas, Bíblias e materiais). Isso garante transparência total na prestação de contas mensal com a tesouraria da igreja.
+            </p>
+</div>
+</div>
+</section>
+<!-- Rodapé do Artigo -->
+<footer class="scroll-mt-24 pt-8 border-t border-outline-variant/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4" id="proximos-passos">
+<a class="inline-flex items-center gap-1.5 font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface transition-colors" href="https://github.com/EbenezerRibeiro/OpenEBD/issues" rel="noopener noreferrer" target="_blank">
+<span class="material-symbols-outlined text-[16px]">bug_report</span>
+<span>Encontrou um problema? Abra uma issue no GitHub</span>
+</a>
+<a class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container-lowest border border-outline-variant/70 hover:border-primary/50 hover:bg-primary-fixed/20 text-on-surface font-label-lg text-label-lg transition-all" href="#instalacao">
+<span>Próximo guia: Configuração Inicial (3 passos)</span>
+<span class="material-symbols-outlined text-[18px] text-primary">arrow_forward</span>
+</a>
+</footer>
+</main>
+<!-- Coluna Direita: Índice "Nesta página" w-52 sticky -->
+<aside class="hidden xl:block w-52 shrink-0">
+<div class="sticky top-20 pt-2">
+<h4 class="font-label-sm text-label-sm text-on-surface-variant tracking-wider uppercase mb-3">
+          NESTA PÁGINA
+        </h4>
+<ul class="space-y-2 border-l border-outline-variant/60" id="toc-list">
+<li>
+<a class="toc-link block pl-3 -ml-px border-l-2 border-primary text-primary font-label-md text-label-md transition-colors" href="#visao-geral">
+              Visão geral
+            </a>
+</li>
+<li>
+<a class="toc-link block pl-3 -ml-px border-l-2 border-transparent text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm transition-colors" href="#instalacao">
+              Instalação em 3 passos
+            </a>
+</li>
+<li>
+<a class="toc-link block pl-3 -ml-px border-l-2 border-transparent text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm transition-colors" href="#perfis-acesso">
+              Perfis de acesso
+            </a>
+</li>
+<li>
+<a class="toc-link block pl-3 -ml-px border-l-2 border-transparent text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm transition-colors" href="#fluxo-domingo">
+              Fluxo no domingo de manhã
+            </a>
+</li>
+<li>
+<a class="toc-link block pl-3 -ml-px border-l-2 border-transparent text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm transition-colors" href="#proximos-passos">
+              Próximos passos
+            </a>
+</li>
+</ul>
+</div>
+</aside>
+</div>
+<!-- Micro-interações: Atalho ⌘K e Scrollspy para o índice direito -->
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const searchInput = document.getElementById('docs-search-input');
+      document.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          if (searchInput) searchInput.focus();
+        }
+      });
+
+      const tocLinks = document.querySelectorAll('.toc-link');
+      const sections = Array.from(tocLinks).map(link => {
+        const id = link.getAttribute('href').slice(1);
+        return document.getElementById(id);
+      }).filter(Boolean);
+
+      const updateActiveToc = () => {
+        const scrollPos = window.scrollY + 120;
+        let currentId = sections[0]?.id;
+
+        for (const section of sections) {
+          if (section.offsetTop <= scrollPos) {
+            currentId = section.id;
+          }
+        }
+
+        tocLinks.forEach(link => {
+          const isMatch = link.getAttribute('href') === `#${currentId}`;
+          if (isMatch) {
+            link.classList.add('border-primary', 'text-primary', 'font-label-md', 'text-label-md');
+            link.classList.remove('border-transparent', 'text-on-surface-variant', 'font-body-sm', 'text-body-sm');
+          } else {
+            link.classList.remove('border-primary', 'text-primary', 'font-label-md', 'text-label-md');
+            link.classList.add('border-transparent', 'text-on-surface-variant', 'font-body-sm', 'text-body-sm');
+          }
+        });
+      };
+
+      window.addEventListener('scroll', updateActiveToc, { passive: true });
+    });
+  </script>
+</body></html>

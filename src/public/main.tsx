@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BookOpen, Check, Copy, MessageCircle, Minus, Plus, X } from 'lucide-react';
+import { Check, Copy, MessageCircle, Minus, Plus, X } from 'lucide-react';
+import logoMarkUrl from '../assets/openebd_mark.png';
 import '../styles.css';
 import { buildWhatsAppUrl, formatBRL } from '../domain/business.ts';
 
@@ -137,9 +138,11 @@ function PublicOrderApp() {
     <div className="min-h-screen bg-surface text-on-surface pb-28">
       <header className="bg-surface-container-lowest/90 backdrop-blur-md border-b border-outline-variant sticky top-0 z-20 px-4 py-3.5">
         <div className="max-w-xl mx-auto flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary-container/60 text-primary flex items-center justify-center shrink-0">
-            <BookOpen className="w-5 h-5" />
-          </div>
+          <img
+            src={logoMarkUrl}
+            alt="Logo OpenEBD"
+            className="w-10 h-10 rounded-xl object-contain border border-outline-variant bg-white shrink-0"
+          />
           <div className="min-w-0">
             <h1 className="font-headline text-title-lg text-on-surface truncate">{igreja}</h1>
             <p className="font-body text-label-md text-on-surface-variant truncate">
