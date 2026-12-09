@@ -56,6 +56,7 @@ jobs:
       - name: Build Windows NSIS
         env:
           VITE_GOOGLE_CLIENT_ID_DESKTOP: ${{ secrets.VITE_GOOGLE_CLIENT_ID_DESKTOP }}
+          VITE_GOOGLE_CLIENT_SECRET_DESKTOP: ${{ secrets.VITE_GOOGLE_CLIENT_SECRET_DESKTOP }}
           VITE_GOOGLE_CLIENT_ID_WEB: ${{ secrets.VITE_GOOGLE_CLIENT_ID_WEB }}
         run: npx tauri build --bundles nsis
 

@@ -115,9 +115,32 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
   const [driveCodigoManual, setDriveCodigoManual] = useState('');
 
   useEffect(() => {
-    const onDriveUpdate = () => setDriveAuth(loadGoogleDriveAuth());
+    const onDriveUpdate = () => {
+      const updated = loadGoogleDriveAuth();
+      setDriveAuth(updated);
+      if (updated) {
+        setFeedback({
+          tipo: 'ok',
+          msg: updated.lastBackupAt
+            ? 'Google Drive conectado e backup sincronizado com sucesso!'
+            : 'Google Drive conectado com sucesso!',
+        });
+      }
+    };
+    const onDriveError = (ev: Event) => {
+      const detail = (ev as CustomEvent<string>).detail;
+      setDriveAuth(loadGoogleDriveAuth());
+      setFeedback({
+        tipo: 'err',
+        msg: detail || 'Falha ao concluir a conexão com o Google Drive.',
+      });
+    };
     window.addEventListener('openebd:gdrive-updated', onDriveUpdate);
-    return () => window.removeEventListener('openebd:gdrive-updated', onDriveUpdate);
+    window.addEventListener('openebd:gdrive-error', onDriveError);
+    return () => {
+      window.removeEventListener('openebd:gdrive-updated', onDriveUpdate);
+      window.removeEventListener('openebd:gdrive-error', onDriveError);
+    };
   }, []);
 
   const handleConectarGoogleDrive = async () => {
@@ -770,7 +793,7 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
                     <span className="font-label text-label-lg">Google Drive: </span>
                     <span className="text-on-surface-variant">
                       {driveAuth
-                        ? `Último backup ${formatarHoraSync(driveAuth.lastBackupAt)}`
+                        ? `${driveAuth.userEmail ? `${driveAuth.userEmail} · ` : ''}Último backup ${formatarHoraSync(driveAuth.lastBackupAt)}`
                         : 'Não conectado'}
                     </span>
                   </span>
@@ -936,9 +959,21 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
         </div>
 
         {driveAuth && (
-          <p className="font-label text-label-sm text-success">
-            ● Google Drive conectado • Último backup: {formatarHoraSync(driveAuth.lastBackupAt)}
-          </p>
+          <div className="rounded-xl bg-success-container/35 border border-success/25 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-label text-label-md text-success inline-flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-success shrink-0" />
+              {driveAuth.userEmail ? (
+                <>
+                  Conectado como <strong>{driveAuth.userEmail}</strong>
+                </>
+              ) : (
+                'Google Drive conectado'
+              )}
+            </span>
+            <span className="font-body text-label-sm text-on-surface-variant tabular-nums">
+              Último backup: {formatarHoraSync(driveAuth.lastBackupAt)}
+            </span>
+          </div>
         )}
 
         {driveAuth?.lastError && (

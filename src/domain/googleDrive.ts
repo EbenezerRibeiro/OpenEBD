@@ -11,7 +11,10 @@ export interface GoogleDriveAuthState {
   refreshToken?: string;
   expiresAt: number; // epoch ms
   clientId: string;
+  clientSecret?: string;
   redirectUri: string;
+  userEmail?: string;
+  userName?: string;
   lastBackupAt?: string;
   lastError?: string;
 }
@@ -20,6 +23,7 @@ interface PkcePendingSession {
   codeVerifier: string;
   state: string;
   clientId: string;
+  clientSecret?: string;
   redirectUri: string;
   createdAt: number;
 }
@@ -77,6 +81,14 @@ export function getDefaultGoogleClientId(): string {
   return (env.VITE_GOOGLE_CLIENT_ID_WEB || env.VITE_GOOGLE_CLIENT_ID_DESKTOP || '').trim();
 }
 
+export function getDefaultGoogleClientSecret(): string {
+  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
+  if (isTauriRuntime() && !isAndroidRuntime()) {
+    return (env.VITE_GOOGLE_CLIENT_SECRET_DESKTOP || '').trim();
+  }
+  return '';
+}
+
 export function getDefaultRedirectUri(): string {
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
   if (env.VITE_GOOGLE_REDIRECT_URI?.trim()) {
@@ -104,7 +116,10 @@ export function loadGoogleDriveAuth(): GoogleDriveAuthState | null {
       refreshToken: parsed.refreshToken,
       expiresAt: Number(parsed.expiresAt) || 0,
       clientId: parsed.clientId,
+      clientSecret: parsed.clientSecret,
       redirectUri: parsed.redirectUri || getDefaultRedirectUri(),
+      userEmail: parsed.userEmail,
+      userName: parsed.userName,
       lastBackupAt: parsed.lastBackupAt,
       lastError: parsed.lastError,
     };
@@ -128,8 +143,10 @@ export function saveGoogleDriveAuth(auth: GoogleDriveAuthState | null): void {
 export async function montarUrlLoginGoogleDrive(
   clientIdOverride?: string,
   redirectUriOverride?: string,
+  clientSecretOverride?: string,
 ): Promise<{ url: string; state: string; redirectUri: string }> {
   const clientId = (clientIdOverride || getDefaultGoogleClientId()).trim();
+  const clientSecret = (clientSecretOverride || getDefaultGoogleClientSecret()).trim() || undefined;
   if (!clientId) {
     throw new Error(
       'Client ID do Google Cloud não configurado. Informe nas variáveis de build ou nas opções avançadas.',
@@ -150,6 +167,7 @@ export async function montarUrlLoginGoogleDrive(
     codeVerifier,
     state,
     clientId,
+    clientSecret,
     redirectUri,
     createdAt: Date.now(),
   };
@@ -197,6 +215,27 @@ export function extrairCodigoOAuthDeUrl(urlStr: string): { code: string; state?:
   }
 }
 
+async function buscarUsuarioGoogleDrive(
+  accessToken: string,
+): Promise<{ email?: string; name?: string }> {
+  try {
+    const res = await fetch(
+      'https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)',
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    if (!res.ok) return {};
+    const data = (await res.json()) as {
+      user?: { emailAddress?: string; displayName?: string };
+    };
+    return {
+      email: data.user?.emailAddress,
+      name: data.user?.displayName,
+    };
+  } catch {
+    return {};
+  }
+}
+
 export async function concluirLoginGoogleDrive(
   urlOuCodigo: string,
 ): Promise<{ success: true; auth: GoogleDriveAuthState } | { success: false; error: string }> {
@@ -226,6 +265,10 @@ export async function concluirLoginGoogleDrive(
       grant_type: 'authorization_code',
       redirect_uri: pending.redirectUri,
     });
+    const secret = pending.clientSecret || getDefaultGoogleClientSecret();
+    if (secret) {
+      body.set('client_secret', secret);
+    }
 
     const res = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
@@ -249,12 +292,16 @@ export async function concluirLoginGoogleDrive(
 
     const expiresAt = Date.now() + Math.max(60, Number(tokens.expires_in) || 3600) * 1000 - 30000;
     const prev = loadGoogleDriveAuth();
+    const userInfo = await buscarUsuarioGoogleDrive(tokens.access_token);
     const auth: GoogleDriveAuthState = {
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token || prev?.refreshToken,
       expiresAt,
       clientId: pending.clientId,
+      clientSecret: secret || prev?.clientSecret,
       redirectUri: pending.redirectUri,
+      userEmail: userInfo.email || prev?.userEmail,
+      userName: userInfo.name || prev?.userName,
       lastBackupAt: prev?.lastBackupAt,
     };
 
@@ -284,6 +331,10 @@ export async function garantirAccessTokenValido(
     refresh_token: auth.refreshToken,
     grant_type: 'refresh_token',
   });
+  const secret = auth.clientSecret || getDefaultGoogleClientSecret();
+  if (secret) {
+    body.set('client_secret', secret);
+  }
 
   const res = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
@@ -355,7 +406,14 @@ export async function salvarBackupNoGoogleDrive(
     }
 
     const backedUpAt = new Date().toISOString();
-    saveGoogleDriveAuth({ ...auth, lastBackupAt: backedUpAt, lastError: undefined });
+    const userInfo = auth.userEmail ? {} : await buscarUsuarioGoogleDrive(auth.accessToken);
+    saveGoogleDriveAuth({
+      ...auth,
+      userEmail: auth.userEmail || userInfo.email,
+      userName: auth.userName || userInfo.name,
+      lastBackupAt: backedUpAt,
+      lastError: undefined,
+    });
     return { success: true, backedUpAt };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Erro ao enviar backup para o Google Drive.';

@@ -113,14 +113,27 @@ function MainRouter() {
   useEffect(() => {
     const processarUrlExterna = async (rawUrl: string) => {
       if (!rawUrl) return;
-      if (rawUrl.includes('code=')) {
+      if (rawUrl.includes('code=') || rawUrl.includes('error=')) {
+        if (rawUrl.includes('error=') && !rawUrl.includes('code=')) {
+          window.dispatchEvent(
+            new CustomEvent('openebd:gdrive-error', {
+              detail: 'Login no Google cancelado ou negado pelo usuário.',
+            }),
+          );
+          return;
+        }
         const res = await concluirLoginGoogleDrive(rawUrl);
         if (res.success) {
           window.dispatchEvent(new CustomEvent('openebd:gdrive-updated'));
           const temDadosLocais =
             stateRef.current.trimestres.filter(isNotDeleted).length > 0;
           if (temDadosLocais) {
-            void salvarBackupNoGoogleDrive(stateRef.current).then(() => {
+            void salvarBackupNoGoogleDrive(stateRef.current).then((bRes) => {
+              if (!bRes.success) {
+                window.dispatchEvent(
+                  new CustomEvent('openebd:gdrive-error', { detail: bRes.error }),
+                );
+              }
               window.dispatchEvent(new CustomEvent('openebd:gdrive-updated'));
             });
           } else {
@@ -131,6 +144,10 @@ function MainRouter() {
               window.dispatchEvent(new CustomEvent('openebd:gdrive-updated'));
             }
           }
+        } else {
+          window.dispatchEvent(
+            new CustomEvent('openebd:gdrive-error', { detail: res.error }),
+          );
         }
         return;
       }
