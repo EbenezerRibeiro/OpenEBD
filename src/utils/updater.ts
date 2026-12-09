@@ -1,6 +1,6 @@
 import { isAndroidRuntime } from '../domain/googleDrive.ts';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 const GITHUB_LATEST_RELEASE_API =
   'https://api.github.com/repos/EbenezerRibeiro/OpenEBD/releases/latest';
 const CHECK_CACHE_KEY = 'openebd_update_check_v1';
