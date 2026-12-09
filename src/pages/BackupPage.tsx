@@ -14,10 +14,8 @@ import {
   QrCode,
   RefreshCw,
   Save,
-  Trash2,
   Upload,
-  UserPlus,
-  Users,
+  X,
 } from 'lucide-react';
 import {
   concluirLoginGoogleDrive,
@@ -548,17 +546,17 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
           Equipe & Backup
         </h1>
 
-        {/* Apple Segmented Control — 3 abas limpas */}
+        {/* Apple Segmented Control — 3 abas limpas (estilo Stitch) */}
         <div
           role="tablist"
           aria-label="Seções de Equipe, Nuvem e Cópia"
-          className="inline-flex rounded-full bg-surface-container p-1 border border-outline-variant self-start sm:self-auto"
+          className="grid grid-cols-3 sm:inline-flex rounded-xl bg-surface-container p-1 border border-outline-variant w-full sm:w-auto"
         >
           {(
             [
               { id: 'equipe', label: 'Equipe' },
               { id: 'nuvem', label: 'Nuvem' },
-              { id: 'copia', label: 'Cópia & Chamada' },
+              { id: 'copia', label: 'Cópia' },
             ] as const
           ).map((tab) => (
             <button
@@ -567,9 +565,9 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
               role="tab"
               aria-selected={abaAtiva === tab.id}
               onClick={() => setAbaAtiva(tab.id)}
-              className={`px-4 py-2 rounded-full font-label text-label-md transition-colors ${
+              className={`px-4 py-1.5 rounded-lg font-label text-label-md transition-all active:scale-95 ${
                 abaAtiva === tab.id
-                  ? 'bg-surface-container-lowest text-on-surface shadow-xs'
+                  ? 'bg-surface-container-lowest text-on-surface font-semibold border border-outline-variant/60 shadow-xs'
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
@@ -591,170 +589,282 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
         </div>
       )}
 
-      {/* ABA 1: Equipe & Convites por QR Code / WhatsApp */}
+      {/* ABA 1: Equipe & Convites por QR Code / WhatsApp (Layout 2 colunas fiel ao Stitch) */}
       {abaAtiva === 'equipe' && (
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-5">
-        <div className="flex items-center gap-3">
-          <span className="w-10 h-10 rounded-full bg-primary-container text-primary flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5" />
-          </span>
-          <div>
-            <h2 className="font-headline text-headline-md text-on-surface">
-              Equipe & Convites (QR Code / WhatsApp)
-            </h2>
-            <p className="font-body text-label-md text-on-surface-variant">
-              Convide professores e secretários em 10 segundos. O professor entra direto na turma dele sem configurar nada.
-            </p>
-          </div>
-        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Coluna Esquerda (7 cols Desktop) */}
+          <div className="lg:col-span-7 space-y-5">
+            {/* Card 1: Convidar Professor ou Secretaria */}
+            <section className="bg-surface-container-lowest rounded-2xl border border-outline-variant p-5 sm:p-6">
+              <h2 className="font-headline text-headline-md text-on-surface mb-4">
+                Convidar Professor ou Secretaria
+              </h2>
 
-        <form
-          onSubmit={handleGerarConvite}
-          className="rounded-xl bg-surface-container-low border border-outline-variant p-4 grid grid-cols-1 md:grid-cols-12 gap-3"
-        >
-          <label className="md:col-span-4 flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">Nome da pessoa *</span>
-            <input
-              type="text"
-              required
-              placeholder="Ex.: Prof. Carlos"
-              value={nomeConvite}
-              onChange={(e) => setNomeConvite(e.target.value)}
-              className="min-h-11 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest font-body text-body-md text-on-surface"
-            />
-          </label>
-
-          <label className="md:col-span-3 flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">Cargo</span>
-            <select
-              value={cargoConvite}
-              onChange={(e) => setCargoConvite(e.target.value as CargoEquipe)}
-              className="min-h-11 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest font-body text-body-md text-on-surface"
-            >
-              <option value="professor">Professor (apenas 1 classe)</option>
-              <option value="secretaria">Secretaria (acesso total)</option>
-            </select>
-          </label>
-
-          {cargoConvite === 'professor' ? (
-            <label className="md:col-span-3 flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Classe</span>
-              <select
-                value={classeIdConvite}
-                onChange={(e) => setClasseIdConvite(e.target.value)}
-                className="min-h-11 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest font-body text-body-md text-on-surface"
-              >
-                {classesAtivas.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nome}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <div className="md:col-span-3 flex items-end pb-2">
-              <span className="font-body text-label-sm text-on-surface-variant">
-                Acesso completo à gestão e finanças
-              </span>
-            </div>
-          )}
-
-          <div className="md:col-span-2 flex items-end">
-            <button
-              type="submit"
-              className="w-full min-h-11 px-4 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center justify-center gap-1.5 hover:bg-on-primary-container transition-colors"
-            >
-              <UserPlus className="w-4 h-4" /> Gerar QR
-            </button>
-          </div>
-        </form>
-
-        {conviteGerado && (
-          <div className="rounded-2xl border border-primary/30 bg-primary-container/25 p-5 flex flex-col sm:flex-row items-center gap-5">
-            <img
-              src={conviteGerado.qrDataUrl}
-              alt="QR Code de Convite OpenEBD"
-              className="w-44 h-44 rounded-xl border border-outline-variant bg-white p-2 shrink-0"
-            />
-            <div className="flex flex-col gap-2.5 text-center sm:text-left">
-              <div>
-                <p className="font-title text-title-md text-on-surface">
-                  Convite para {conviteGerado.payload.nome}
-                </p>
-                <p className="font-body text-body-sm text-on-surface-variant">
-                  {conviteGerado.payload.cargo === 'secretaria'
-                    ? 'Perfil: Secretaria & Gestão'
-                    : `Perfil: Professor • Classe ${conviteGerado.payload.classeNome ?? ''}`}
-                  {conviteGerado.payload.tursoUrl
-                    ? ' • Sincronização na nuvem incluída ✓'
-                    : ' • Modo offline (conecte o Turso abaixo para sync automático)'}
-                </p>
-              </div>
-              <div className="flex flex-wrap justify-center sm:justify-start gap-2">
-                <button
-                  type="button"
-                  onClick={handleEnviarConviteWhatsApp}
-                  className="min-h-10 px-4 rounded-full bg-success text-white font-label text-label-md inline-flex items-center gap-1.5"
-                >
-                  <MessageCircle className="w-4 h-4" /> Enviar no WhatsApp
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleCopiarLinkConvite()}
-                  className="min-h-10 px-4 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-md inline-flex items-center gap-1.5"
-                >
-                  {linkCopiado ? <Check className="w-4 h-4 text-success" /> : <Copy className="w-4 h-4" />}
-                  {linkCopiado ? 'Mensagem copiada!' : 'Copiar convite'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {equipeAtiva.length > 0 && (
-          <div className="space-y-2">
-            <h3 className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">
-              Membros convidados ({equipeAtiva.length})
-            </h3>
-            <div className="rounded-xl border border-outline-variant divide-y divide-outline-variant overflow-hidden">
-              {equipeAtiva.map((m) => (
-                <div
-                  key={m.id}
-                  className="px-4 py-3 bg-surface-container-lowest flex items-center justify-between gap-3"
-                >
-                  <div>
-                    <p className="font-title text-title-md text-on-surface">{m.nome}</p>
-                    <p className="font-body text-label-sm text-on-surface-variant">
-                      {m.cargo === 'secretaria'
-                        ? 'Secretaria & Gestão'
-                        : `Professor • ${m.classeNome ?? 'Classe'}`}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoverMembro(m.id)}
-                    onBlur={() => {
-                      if (confirmarRemoverMembroId === m.id) setConfirmarRemoverMembroId(null);
-                    }}
-                    aria-label={`Remover ${m.nome}`}
-                    className={`min-h-9 rounded-lg border inline-flex items-center justify-center transition-colors ${
-                      confirmarRemoverMembroId === m.id
-                        ? 'px-3 bg-error text-on-error border-error font-label text-label-sm'
-                        : 'min-w-9 border-outline-variant text-on-surface-variant hover:text-error hover:border-error/40'
-                    }`}
+              <form onSubmit={handleGerarConvite} className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="convite-nome"
+                    className="block font-label text-label-md text-on-surface-variant mb-1.5"
                   >
-                    {confirmarRemoverMembroId === m.id ? (
-                      'Confirmar?'
-                    ) : (
-                      <Trash2 className="w-4 h-4" />
-                    )}
+                    Nome da pessoa
+                  </label>
+                  <input
+                    id="convite-nome"
+                    type="text"
+                    required
+                    placeholder="Ex.: Prof. Carlos"
+                    value={nomeConvite}
+                    onChange={(e) => setNomeConvite(e.target.value)}
+                    className="w-full min-h-11 px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-body text-body-md text-on-surface"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="convite-cargo"
+                      className="block font-label text-label-md text-on-surface-variant mb-1.5"
+                    >
+                      Cargo
+                    </label>
+                    <select
+                      id="convite-cargo"
+                      value={cargoConvite}
+                      onChange={(e) => setCargoConvite(e.target.value as CargoEquipe)}
+                      className="w-full min-h-11 px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-body text-body-md text-on-surface"
+                    >
+                      <option value="professor">Professor (1 classe)</option>
+                      <option value="secretaria">Secretaria (acesso total)</option>
+                    </select>
+                  </div>
+
+                  {cargoConvite === 'professor' ? (
+                    <div>
+                      <label
+                        htmlFor="convite-classe"
+                        className="block font-label text-label-md text-on-surface-variant mb-1.5"
+                      >
+                        Classe
+                      </label>
+                      <select
+                        id="convite-classe"
+                        value={classeIdConvite}
+                        onChange={(e) => setClasseIdConvite(e.target.value)}
+                        className="w-full min-h-11 px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-body text-body-md text-on-surface"
+                      >
+                        {classesAtivas.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.nome}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <div className="flex items-end pb-2.5">
+                      <span className="font-body text-label-md text-on-surface-variant">
+                        Acesso completo à gestão e finanças
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-1">
+                  <button
+                    type="submit"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-primary hover:opacity-95 text-on-primary font-label text-label-lg px-5 py-2.5 rounded-lg active:scale-95 transition-all"
+                  >
+                    <QrCode className="w-[18px] h-[18px]" />
+                    <span>Gerar Convite QR</span>
                   </button>
                 </div>
-              ))}
-            </div>
+              </form>
+            </section>
+
+            {/* Card 2: Membros convidados */}
+            <section className="bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden">
+              <div className="px-5 py-4 border-b border-outline-variant flex items-center justify-between">
+                <h2 className="font-title text-title-md text-on-surface">
+                  Membros convidados ({equipeAtiva.length})
+                </h2>
+              </div>
+
+              {equipeAtiva.length === 0 ? (
+                <div className="px-5 py-6 text-center font-body text-body-sm text-on-surface-variant">
+                  Nenhum membro convidado ainda. Gere um convite acima para adicionar professores ou secretários.
+                </div>
+              ) : (
+                <ul className="divide-y divide-outline-variant">
+                  {equipeAtiva.map((m) => {
+                    const iniciais = m.nome
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((p) => p[0]?.toUpperCase() ?? '')
+                      .join('');
+                    return (
+                      <li
+                        key={m.id}
+                        className="flex items-center justify-between px-5 py-3.5 hover:bg-surface-container-low/60 transition-colors gap-3"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <span
+                            className={`w-9 h-9 rounded-full flex items-center justify-center font-label text-label-md shrink-0 ${
+                              m.cargo === 'secretaria'
+                                ? 'bg-warning-container text-on-warning-container'
+                                : 'bg-primary-container text-on-primary-container'
+                            }`}
+                          >
+                            {iniciais || 'EB'}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-title text-title-md text-on-surface truncate">
+                              {m.nome}
+                            </p>
+                            <p className="font-body text-body-sm text-on-surface-variant truncate">
+                              {m.cargo === 'secretaria'
+                                ? 'Secretaria'
+                                : m.classeNome ?? 'Professor'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleRemoverMembro(m.id)}
+                          onBlur={() => {
+                            if (confirmarRemoverMembroId === m.id) setConfirmarRemoverMembroId(null);
+                          }}
+                          aria-label={`Remover ${m.nome}`}
+                          className={`min-h-8 rounded-lg inline-flex items-center justify-center transition-colors active:scale-95 shrink-0 ${
+                            confirmarRemoverMembroId === m.id
+                              ? 'px-3 bg-error text-on-error font-label text-label-sm'
+                              : 'w-8 h-8 text-on-surface-variant hover:text-error hover:bg-error-container/40'
+                          }`}
+                        >
+                          {confirmarRemoverMembroId === m.id ? (
+                            'Confirmar?'
+                          ) : (
+                            <X className="w-[18px] h-[18px]" />
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            {/* Card 3: Sync Status Footer Card */}
+            <section
+              onClick={() => setAbaAtiva('nuvem')}
+              className="bg-surface-container-lowest rounded-2xl border border-outline-variant px-5 py-4 cursor-pointer hover:bg-surface-container-low/60 transition-colors"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                      driveAuth ? 'bg-success' : 'bg-outline'
+                    }`}
+                  />
+                  <span className="font-body text-body-sm text-on-surface">
+                    <span className="font-label text-label-lg">Google Drive: </span>
+                    <span className="text-on-surface-variant">
+                      {driveAuth
+                        ? `Último backup ${formatarHoraSync(driveAuth.lastBackupAt)}`
+                        : 'Não conectado'}
+                    </span>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                      tursoConfigurado ? 'bg-success' : 'bg-outline'
+                    }`}
+                  />
+                  <span className="font-body text-body-sm text-on-surface">
+                    <span className="font-label text-label-lg">Turso: </span>
+                    <span className="text-on-surface-variant">
+                      {tursoConfigurado ? 'Sincronizado' : 'Modo offline'}
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </section>
           </div>
-        )}
-        </section>
+
+          {/* Coluna Direita (5 cols Desktop): Card Convite pronto (sticky) */}
+          <div className="lg:col-span-5">
+            <section className="bg-surface-container-lowest rounded-2xl border border-outline-variant p-5 sm:p-6 lg:sticky lg:top-8">
+              <div className="flex items-center justify-between gap-3 mb-6">
+                <h2 className="font-headline text-headline-md text-on-surface">Convite pronto</h2>
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+                  {conviteGerado ? 'Pronto para envio' : 'Aguardando'}
+                </span>
+              </div>
+
+              {conviteGerado ? (
+                <>
+                  {/* QR Code centralizado */}
+                  <div className="flex justify-center my-4">
+                    <div className="p-4 bg-white rounded-2xl border border-outline-variant">
+                      <img
+                        src={conviteGerado.qrDataUrl}
+                        alt="Código QR do convite OpenEBD"
+                        className="w-44 h-44 object-contain"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Resumo centralizado */}
+                  <p className="text-center font-body text-body-sm text-on-surface-variant mt-4 mb-6">
+                    {conviteGerado.payload.nome} •{' '}
+                    {conviteGerado.payload.cargo === 'secretaria'
+                      ? 'Secretaria'
+                      : `Classe ${conviteGerado.payload.classeNome ?? ''}`}{' '}
+                    •{' '}
+                    {conviteGerado.payload.tursoUrl ? 'Nuvem incluída ✓' : 'Modo offline'}
+                  </p>
+
+                  {/* Botões de Ação */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={handleEnviarConviteWhatsApp}
+                      className="inline-flex items-center justify-center gap-2 bg-success hover:opacity-95 text-white font-label text-label-lg px-4 py-2.5 rounded-lg active:scale-95 transition-all"
+                    >
+                      <MessageCircle className="w-[18px] h-[18px]" />
+                      <span>Enviar no WhatsApp</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopiarLinkConvite()}
+                      className="inline-flex items-center justify-center gap-2 bg-surface-container-low hover:bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg px-4 py-2.5 rounded-lg active:scale-95 transition-all"
+                    >
+                      {linkCopiado ? (
+                        <Check className="w-[18px] h-[18px] text-success" />
+                      ) : (
+                        <Copy className="w-[18px] h-[18px]" />
+                      )}
+                      <span>{linkCopiado ? 'Copiado!' : 'Copiar convite'}</span>
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="py-10 flex flex-col items-center justify-center text-center gap-3">
+                  <div className="w-20 h-20 rounded-2xl bg-surface-container-low border border-outline-variant flex items-center justify-center text-on-surface-variant">
+                    <QrCode className="w-10 h-10 opacity-60" />
+                  </div>
+                  <p className="font-body text-body-sm text-on-surface-variant max-w-xs">
+                    Preencha o nome e o cargo ao lado e clique em{' '}
+                    <strong className="text-on-surface">Gerar Convite QR</strong> para exibir o
+                    código aqui.
+                  </p>
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
       )}
 
       {/* ABA 2: Nuvem (Google Drive + Turso) */}

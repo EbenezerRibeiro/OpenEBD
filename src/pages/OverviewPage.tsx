@@ -135,270 +135,273 @@ export function OverviewPage({ onNavigate }: { onNavigate: (r: AppRoute) => void
           </h1>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 sm:flex gap-2.5">
           <button
             type="button"
             onClick={() => onNavigate('chamada')}
-            className="min-h-10 px-4 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-1.5 hover:bg-on-primary-container transition-colors"
+            className="min-h-11 px-4 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center justify-center gap-1.5 hover:bg-on-primary-container active:scale-95 transition-all"
           >
-            <ClipboardCheck className="w-4 h-4" /> Fazer chamada
+            <ClipboardCheck className="w-4 h-4 shrink-0" /> Fazer chamada
           </button>
           <button
             type="button"
             onClick={() => onNavigate('novo-pedido')}
-            className="min-h-10 px-4 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-md inline-flex items-center gap-1.5 hover:bg-surface-container transition-colors"
+            className="min-h-11 px-4 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-md inline-flex items-center justify-center gap-1.5 hover:bg-surface-container active:scale-95 transition-all"
           >
-            <Plus className="w-4 h-4 text-primary" /> Novo pedido
+            <Plus className="w-4 h-4 text-primary shrink-0" /> Novo pedido
           </button>
         </div>
       </header>
 
-      {/* 4 KPIs Executivos da EBD */}
-      <section aria-label="Indicadores da EBD" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant px-5 py-4 flex flex-col gap-1">
+      {/* 4 KPIs Executivos da EBD (2x2 no Mobile, 4 cols no Desktop) */}
+      <section aria-label="Indicadores da EBD" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col justify-between gap-1.5">
           <span className="font-label text-label-md text-on-surface-variant">Presença média</span>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="font-headline text-headline-lg text-on-surface tabular-nums">
+          <div>
+            <span className="font-headline text-headline-md sm:text-headline-lg text-on-surface tabular-nums block">
               {presencaMediaGeralPct}%
             </span>
-            <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+            <span className="font-body text-label-sm text-on-surface-variant tabular-nums">
               {classesAtivas.length} classes
             </span>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant px-5 py-4 flex flex-col gap-1">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col justify-between gap-1.5">
           <span className="font-label text-label-md text-on-surface-variant">Alunos & Visitantes</span>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="font-headline text-headline-lg text-on-surface tabular-nums">
+          <div>
+            <span className="font-headline text-headline-md sm:text-headline-lg text-on-surface tabular-nums block">
               {totalAlunos}
             </span>
-            <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+            <span className="font-label text-label-sm text-success tabular-nums">
               +{totalVisitantes} vis.
             </span>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant px-5 py-4 flex flex-col gap-1">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col justify-between gap-1.5">
           <span className="font-label text-label-md text-on-surface-variant">Revistas entregues</span>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="font-headline text-headline-lg text-on-surface tabular-nums">
+          <div>
+            <span className="font-headline text-headline-md sm:text-headline-lg text-on-surface tabular-nums block">
               {totais.entregues}/{totais.totalRevistas}
             </span>
-            <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+            <span className="font-body text-label-sm text-on-surface-variant tabular-nums">
               {pctEntregue}%
             </span>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant px-5 py-4 flex flex-col gap-1">
+        <button
+          type="button"
+          onClick={() => onNavigate('financeiro')}
+          className="text-left rounded-2xl bg-surface-container-lowest border border-outline-variant hover:border-primary/50 px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col justify-between gap-1.5 transition-colors active:scale-[0.98]"
+        >
           <span className="font-label text-label-md text-on-surface-variant">Caixa Consolidado</span>
-          <div className="flex items-baseline justify-between gap-2">
+          <div>
             <span
-              className={`font-headline text-headline-lg tabular-nums ${
+              className={`font-headline text-headline-md sm:text-headline-lg tabular-nums block ${
                 totais.saldoTotalConsolidado >= 0 ? 'text-on-surface' : 'text-error'
               }`}
             >
               {formatBRL(totais.saldoTotalConsolidado)}
             </span>
-          </div>
-          <span className="font-body text-label-sm text-on-surface-variant tabular-nums">
-            Revistas: {formatBRL(totais.saldoCaixaRevistas)} · Geral: {formatBRL(totais.saldoCaixaGeral)}
-          </span>
-        </div>
-      </section>
-
-      {/* Central de Atenção Pastoral (Mini-CRM) */}
-      <section className="space-y-3">
-        <h2 className="font-label text-label-md text-on-surface-variant uppercase tracking-wider px-1">
-          Atenção agora (Cuidado Pastoral & Operação)
-        </h2>
-
-        {!temAlertas ? (
-          <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant p-6 text-center font-body text-body-md text-on-surface-variant">
-            Tudo em dia! Nenhuma pendência de evasão, visitante ou entrega no momento.
-          </div>
-        ) : (
-          <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant divide-y divide-outline-variant overflow-hidden">
-            {/* Pendências de Pedidos */}
-            {(pedidosPendentesPagamento > 0 || pedidosNaoEntregues > 0) && (
-              <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <span className="w-9 h-9 rounded-xl bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
-                    <Package className="w-4 h-4" />
-                  </span>
-                  <div>
-                    <p className="font-title text-title-md text-on-surface">
-                      Pendências de Revistas
-                    </p>
-                    <p className="font-body text-body-sm text-on-surface-variant">
-                      {pedidosPendentesPagamento} aguardando pagamento ({formatBRL(totais.pendente)}) ·{' '}
-                      {pedidosNaoEntregues} com entrega em aberto
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('dashboard')}
-                  className="min-h-9 px-4 rounded-full border border-outline-variant font-label text-label-md text-primary hover:bg-primary-container/50 inline-flex items-center gap-1 self-start sm:self-auto shrink-0"
-                >
-                  Ver pedidos <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-
-            {/* Visitantes para acolher/converter */}
-            {visitantesConversao.map((v) => (
-              <div
-                key={v.pessoa.id}
-                className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="flex items-start gap-3">
-                  <span className="w-9 h-9 rounded-xl bg-primary-container text-primary flex items-center justify-center shrink-0">
-                    <UserCheck className="w-4 h-4" />
-                  </span>
-                  <div>
-                    <p className="font-title text-title-md text-on-surface">
-                      Visitante recorrente: {v.pessoa.nome}
-                    </p>
-                    <p className="font-body text-body-sm text-on-surface-variant">
-                      Classe {v.classeNome} • {v.presencas} domingos presentes — pronto para matricular
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => converterVisitante(v.pessoa.id)}
-                  className="min-h-9 px-4 rounded-full bg-success text-on-success font-label text-label-md self-start sm:self-auto shrink-0"
-                >
-                  Converter em aluno
-                </button>
-              </div>
-            ))}
-
-            {/* Alerta de Evasão (3+ faltas) */}
-            {alertasEvasao.map((a) => (
-              <div
-                key={a.pessoa.id}
-                className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="flex items-start gap-3">
-                  <span className="w-9 h-9 rounded-xl bg-error-container text-on-error-container flex items-center justify-center shrink-0">
-                    <AlertTriangle className="w-4 h-4" />
-                  </span>
-                  <div>
-                    <p className="font-title text-title-md text-on-surface">
-                      Acompanhar ausência: {a.pessoa.nome}
-                    </p>
-                    <p className="font-body text-body-sm text-on-surface-variant">
-                      {a.classeNome} • {a.faltasConsecutivas} faltas seguidas sem justificativa
-                      {a.responsavelNome ? ` (Resp.: ${a.responsavelNome})` : ''}
-                    </p>
-                  </div>
-                </div>
-                {a.whatsappEfetivo && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void openExternalUrl(
-                        buildWhatsAppUrl(
-                          a.whatsappEfetivo,
-                          gerarMensagemEvasao(a.pessoa.nome, state.igreja.nome),
-                        ),
-                      )
-                    }
-                    className="min-h-9 px-4 rounded-full bg-success text-on-success font-label text-label-md inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0"
-                  >
-                    <MessageCircle className="w-4 h-4" /> Enviar carinho
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Saúde por Classe + Atalhos */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="md:col-span-2 rounded-2xl bg-surface-container-lowest border border-outline-variant p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-headline text-headline-md text-on-surface">
-              Frequência por Classe
-            </h2>
-            <span className="font-label text-label-sm text-on-surface-variant">
-              Média de presença
+            <span className="font-body text-[11px] leading-tight text-on-surface-variant tabular-nums block mt-0.5">
+              Rev. {formatBRL(totais.saldoCaixaRevistas)} · Ger. {formatBRL(totais.saldoCaixaGeral)}
             </span>
           </div>
+        </button>
+      </section>
 
-          {termometros.length === 0 ? (
-            <p className="font-body text-body-sm text-on-surface-variant py-4">
-              Cadastre alunos e faça a primeira chamada para ver o termômetro por classe.
-            </p>
+      {/* 2 Colunas no Desktop (estilo Stitch): Atenção Pastoral à esquerda + Frequência & Atalhos à direita */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        {/* Coluna Esquerda: Central de Atenção Pastoral */}
+        <div className="space-y-3">
+          <h2 className="font-label text-label-md text-on-surface-variant uppercase tracking-wider px-1">
+            Atenção agora (Cuidado Pastoral & Operação)
+          </h2>
+
+          {!temAlertas ? (
+            <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant p-6 text-center font-body text-body-md text-on-surface-variant">
+              Tudo em dia! Nenhuma pendência de evasão, visitante ou entrega no momento.
+            </div>
           ) : (
-            <div className="space-y-3">
-              {termometros.map((t) => {
-                const pct =
-                  t.matriculados > 0
-                    ? Math.min(100, Math.round((t.mediaPresenca / t.matriculados) * 100))
-                    : 0;
-                return (
-                  <div key={t.id} className="space-y-1">
-                    <div className="flex items-center justify-between text-body-sm">
-                      <span className="font-label text-on-surface">{t.classeNome}</span>
-                      <span className="font-mono text-label-md text-on-surface-variant tabular-nums">
-                        {t.mediaPresenca}/{t.matriculados} ({pct}%)
-                      </span>
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-apple-blue transition-all"
-                        style={{ width: `${pct}%` }}
-                      />
+            <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant divide-y divide-outline-variant overflow-hidden">
+              {/* Pendências de Pedidos */}
+              {(pedidosPendentesPagamento > 0 || pedidosNaoEntregues > 0) && (
+                <div className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <span className="w-9 h-9 rounded-xl bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
+                      <Package className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <p className="font-title text-title-md text-on-surface">
+                        Pendências de Revistas
+                      </p>
+                      <p className="font-body text-body-sm text-on-surface-variant">
+                        {pedidosPendentesPagamento} aguardando pagamento ({formatBRL(totais.pendente)}) ·{' '}
+                        {pedidosNaoEntregues} com entrega em aberto
+                      </p>
                     </div>
                   </div>
-                );
-              })}
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('dashboard')}
+                    className="min-h-9 px-4 rounded-full border border-outline-variant font-label text-label-md text-primary hover:bg-primary-container/50 inline-flex items-center gap-1 self-start sm:self-auto shrink-0"
+                  >
+                    Ver pedidos <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {/* Visitantes para acolher/converter */}
+              {visitantesConversao.map((v) => (
+                <div
+                  key={v.pessoa.id}
+                  className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="w-9 h-9 rounded-xl bg-primary-container text-primary flex items-center justify-center shrink-0">
+                      <UserCheck className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <p className="font-title text-title-md text-on-surface">
+                        Visitante recorrente: {v.pessoa.nome}
+                      </p>
+                      <p className="font-body text-body-sm text-on-surface-variant">
+                        Classe {v.classeNome} • {v.presencas} domingos presentes — pronto para matricular
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => converterVisitante(v.pessoa.id)}
+                    className="min-h-9 px-4 rounded-full bg-success text-on-success font-label text-label-md self-start sm:self-auto shrink-0"
+                  >
+                    Converter
+                  </button>
+                </div>
+              ))}
+
+              {/* Alerta de Evasão (3+ faltas) */}
+              {alertasEvasao.map((a) => (
+                <div
+                  key={a.pessoa.id}
+                  className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="w-9 h-9 rounded-xl bg-error-container text-on-error-container flex items-center justify-center shrink-0">
+                      <AlertTriangle className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <p className="font-title text-title-md text-on-surface">
+                        Acompanhar ausência: {a.pessoa.nome}
+                      </p>
+                      <p className="font-body text-body-sm text-on-surface-variant">
+                        {a.classeNome} • {a.faltasConsecutivas} faltas seguidas sem justificativa
+                        {a.responsavelNome ? ` (Resp.: ${a.responsavelNome})` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  {a.whatsappEfetivo && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void openExternalUrl(
+                          buildWhatsAppUrl(
+                            a.whatsappEfetivo,
+                            gerarMensagemEvasao(a.pessoa.nome, state.igreja.nome),
+                          ),
+                        )
+                      }
+                      className="min-h-9 px-4 rounded-full bg-success text-on-success font-label text-label-md inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0"
+                    >
+                      <MessageCircle className="w-4 h-4" /> Carinho WhatsApp
+                    </button>
+                  )}
+                </div>
+              ))}
             </div>
           )}
         </div>
 
-        {/* Atalhos Rápidos */}
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant p-5 flex flex-col gap-2">
-          <h2 className="font-headline text-headline-md text-on-surface mb-1">
-            Atalhos
-          </h2>
-          <button
-            type="button"
-            onClick={() => onNavigate('pessoas')}
-            className="w-full min-h-11 px-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container border border-outline-variant flex items-center justify-between font-label text-label-md text-on-surface transition-colors"
-          >
-            <span className="inline-flex items-center gap-2">
-              <UserPlus className="w-4 h-4 text-primary" /> Cadastrar membro
-            </span>
-            <ArrowRight className="w-4 h-4 text-outline" />
-          </button>
+        {/* Coluna Direita: Frequência por Classe + Atalhos */}
+        <div className="space-y-4">
+          <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline text-headline-md text-on-surface">
+                Frequência por Classe
+              </h2>
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Média de presença
+              </span>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('financeiro')}
-            className="w-full min-h-11 px-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container border border-outline-variant flex items-center justify-between font-label text-label-md text-on-surface transition-colors"
-          >
-            <span className="inline-flex items-center gap-2">
-              <Calculator className="w-4 h-4 text-primary" /> Livraria & Bate-Caixa
-            </span>
-            <ArrowRight className="w-4 h-4 text-outline" />
-          </button>
+            {termometros.length === 0 ? (
+              <p className="font-body text-body-sm text-on-surface-variant py-4">
+                Cadastre alunos e faça a primeira chamada para ver o termômetro por classe.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {termometros.map((t) => {
+                  const pct =
+                    t.matriculados > 0
+                      ? Math.min(100, Math.round((t.mediaPresenca / t.matriculados) * 100))
+                      : 0;
+                  return (
+                    <div key={t.id} className="space-y-1">
+                      <div className="flex items-center justify-between text-body-sm">
+                        <span className="font-label text-on-surface">{t.classeNome}</span>
+                        <span className="font-mono text-label-md text-on-surface-variant tabular-nums">
+                          {t.mediaPresenca}/{t.matriculados} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-apple-blue transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('dashboard')}
-            className="w-full min-h-11 px-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container border border-outline-variant flex items-center justify-between font-label text-label-md text-on-surface transition-colors"
-          >
-            <span className="inline-flex items-center gap-2">
-              <Users className="w-4 h-4 text-primary" /> Lista de pedidos
-            </span>
-            <ArrowRight className="w-4 h-4 text-outline" />
-          </button>
+          <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant p-4 grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('pessoas')}
+              className="min-h-11 px-3 rounded-xl bg-surface-container-low hover:bg-surface-container border border-outline-variant flex items-center justify-between gap-2 font-label text-label-sm text-on-surface transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <UserPlus className="w-4 h-4 text-primary shrink-0" /> Cadastrar
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-outline shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('financeiro')}
+              className="min-h-11 px-3 rounded-xl bg-surface-container-low hover:bg-surface-container border border-outline-variant flex items-center justify-between gap-2 font-label text-label-sm text-on-surface transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Calculator className="w-4 h-4 text-primary shrink-0" /> Finanças
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-outline shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('backup')}
+              className="min-h-11 px-3 rounded-xl bg-surface-container-low hover:bg-surface-container border border-outline-variant flex items-center justify-between gap-2 font-label text-label-sm text-on-surface transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Users className="w-4 h-4 text-primary shrink-0" /> Equipe
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-outline shrink-0" />
+            </button>
+          </div>
         </div>
       </section>
     </div>

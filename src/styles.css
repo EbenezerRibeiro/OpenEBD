@@ -193,3 +193,18 @@ body {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* Android 15 (API 35) Edge-to-Edge & iOS Safe Area insets */
+.safe-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+}
+
+.safe-bottom {
+  padding-bottom: max(0.625rem, env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 767px) {
+  .main-mobile-safe-pad {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}

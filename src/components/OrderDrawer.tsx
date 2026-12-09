@@ -1,5 +1,15 @@
-import { useEffect, useState } from 'react';
-import { Ban, Check, MessageCircle, Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Check,
+  Copy,
+  MessageCircle,
+  Minus,
+  Pencil,
+  Plus,
+  Trash2,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import {
   buildWhatsAppUrl,
   calcularValorPedido,
@@ -7,9 +17,14 @@ import {
   formatBRL,
   gerarMensagemWhatsApp,
   isCatalogoAtivo,
+  isNotDeleted,
   limparTelefone,
 } from '../domain/business.ts';
-import { openExternalUrl } from '../utils/platform.ts';
+import {
+  aplicarMatriculasDePedidos,
+  encontrarPendenciasMatriculaDoPedido,
+} from '../domain/attendance.ts';
+import { copyTextToClipboard, openExternalUrl } from '../utils/platform.ts';
 import type { FormaPagamento, Pedido, StatusPagamento, WhatsappMsgTipo } from '../domain/types.ts';
 import { useApp } from '../context/AppContext.tsx';
 
@@ -23,33 +38,62 @@ export function OrderDrawer({
   const { state, trimestreAtivo, updateState } = useApp();
   const [msgTipo, setMsgTipo] = useState<WhatsappMsgTipo>('confirmacao');
   const [mensagem, setMensagem] = useState('');
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [editandoDados, setEditandoDados] = useState(false);
+  const [msgCopiada, setMsgCopiada] = useState(false);
+  const [modoEdicao, setModoEdicao] = useState(false);
+  const [confirmAcaoPerigosa, setConfirmAcaoPerigosa] = useState(false);
+
   const [editNome, setEditNome] = useState('');
   const [editWhatsapp, setEditWhatsapp] = useState('');
   const [editObs, setEditObs] = useState('');
   const [valorParcialStr, setValorParcialStr] = useState('');
-  const [editandoItens, setEditandoItens] = useState(false);
   const [novoItemCatalogoId, setNovoItemCatalogoId] = useState('');
   const [novoItemParaQuem, setNovoItemParaQuem] = useState('');
+  const [novoItemPessoaId, setNovoItemPessoaId] = useState<string | undefined>(undefined);
 
-  const catalogoAtivo = trimestreAtivo
-    ? state.catalogo.filter((c) => c.trimestreId === trimestreAtivo.id && isCatalogoAtivo(c))
-    : [];
+  const pessoasAtivas = useMemo(
+    () =>
+      state.pessoas
+        .filter((p) => isNotDeleted(p) && p.ativo)
+        .sort((a, b) => a.nome.localeCompare(b.nome)),
+    [state.pessoas],
+  );
+
+  const trimestreDoPedido = useMemo(
+    () =>
+      (pedido ? state.trimestres.find((t) => t.id === pedido.trimestreId) : undefined) ??
+      trimestreAtivo,
+    [state.trimestres, pedido?.trimestreId, trimestreAtivo],
+  );
+
+  const catalogoAtivo = useMemo(
+    () =>
+      trimestreDoPedido
+        ? state.catalogo.filter(
+            (c) => c.trimestreId === trimestreDoPedido.id && isCatalogoAtivo(c),
+          )
+        : [],
+    [state.catalogo, trimestreDoPedido],
+  );
+
+  const pendenciasMatricula = useMemo(
+    () => (pedido ? encontrarPendenciasMatriculaDoPedido(state, pedido) : []),
+    [state, pedido],
+  );
 
   useEffect(() => {
     if (pedido) {
       setMsgTipo('confirmacao');
-      setMensagem(gerarMensagemWhatsApp('confirmacao', pedido, trimestreAtivo, state.igreja));
-      setConfirmDelete(false);
-      setEditandoDados(false);
-      setEditandoItens(false);
+      setMensagem(gerarMensagemWhatsApp('confirmacao', pedido, trimestreDoPedido, state.igreja));
+      setMsgCopiada(false);
+      setModoEdicao(false);
+      setConfirmAcaoPerigosa(false);
       setEditNome(pedido.responsavelNome);
       setEditWhatsapp(pedido.responsavelWhatsapp);
       setEditObs(pedido.observacao ?? '');
       setValorParcialStr(pedido.valorPago !== undefined ? String(pedido.valorPago) : '');
       setNovoItemCatalogoId(catalogoAtivo[0]?.id ?? '');
       setNovoItemParaQuem('');
+      setNovoItemPessoaId(undefined);
     }
   }, [pedido?.id]);
 
@@ -57,24 +101,25 @@ export function OrderDrawer({
 
   const trocarTipoMensagem = (tipo: WhatsappMsgTipo) => {
     setMsgTipo(tipo);
-    setMensagem(gerarMensagemWhatsApp(tipo, pedido, trimestreAtivo, state.igreja));
+    setMensagem(gerarMensagemWhatsApp(tipo, pedido, trimestreDoPedido, state.igreja));
   };
 
   const setPagamento = (forma: FormaPagamento, status: StatusPagamento, valorPago?: number) => {
+    const pedidoAtualizado: Pedido = {
+      ...pedido,
+      formaPagamento: forma,
+      statusPagamento: status,
+      valorPago: status === 'Parcial' ? (valorPago ?? pedido.valorPago ?? 0) : undefined,
+      atualizadoEm: new Date().toISOString(),
+    };
     void updateState((prev) => ({
       ...prev,
-      pedidos: prev.pedidos.map((p) =>
-        p.id === pedido.id
-          ? {
-              ...p,
-              formaPagamento: forma,
-              statusPagamento: status,
-              valorPago: status === 'Parcial' ? (valorPago ?? p.valorPago ?? 0) : undefined,
-              atualizadoEm: new Date().toISOString(),
-            }
-          : p,
-      ),
+      pedidos: prev.pedidos.map((p) => (p.id === pedido.id ? pedidoAtualizado : p)),
     }));
+    if (status === 'Pago') {
+      setMsgTipo('recibo');
+      setMensagem(gerarMensagemWhatsApp('recibo', pedidoAtualizado, trimestreDoPedido, state.igreja));
+    }
   };
 
   const salvarValorParcial = (raw: string) => {
@@ -104,6 +149,14 @@ export function OrderDrawer({
     }));
   };
 
+  const copiarMensagem = async () => {
+    const ok = await copyTextToClipboard(mensagem);
+    if (ok) {
+      setMsgCopiada(true);
+      setTimeout(() => setMsgCopiada(false), 2200);
+    }
+  };
+
   const enviarWhatsApp = () => {
     const agora = new Date().toISOString();
     void updateState((prev) => ({
@@ -114,8 +167,7 @@ export function OrderDrawer({
           : p,
       ),
     }));
-    const url = buildWhatsAppUrl(pedido.responsavelWhatsapp, mensagem);
-    void openExternalUrl(url);
+    void openExternalUrl(buildWhatsAppUrl(pedido.responsavelWhatsapp, mensagem));
   };
 
   const alterarQtdItem = (itemId: string, delta: number) => {
@@ -177,6 +229,7 @@ export function OrderDrawer({
                   quantidade: 1,
                   precoCustoUnitario: cat.precoCusto,
                   precoVendaUnitario: cat.precoVenda,
+                  pessoaId: novoItemPessoaId,
                   paraQuem: novoItemParaQuem.trim() || undefined,
                   entregue: false,
                 },
@@ -186,17 +239,7 @@ export function OrderDrawer({
       ),
     }));
     setNovoItemParaQuem('');
-  };
-
-  const excluirPedido = () => {
-    const agora = new Date().toISOString();
-    void updateState((prev) => ({
-      ...prev,
-      pedidos: prev.pedidos.map((p) =>
-        p.id === pedido.id ? { ...p, deletedAt: agora, atualizadoEm: agora } : p,
-      ),
-    }));
-    onClose();
+    setNovoItemPessoaId(undefined);
   };
 
   const salvarDadosResponsavel = (e: React.FormEvent) => {
@@ -217,104 +260,102 @@ export function OrderDrawer({
           : p,
       ),
     }));
-    setEditandoDados(false);
+    setModoEdicao(false);
+  };
+
+  const excluirPedido = () => {
+    const agora = new Date().toISOString();
+    void updateState((prev) => ({
+      ...prev,
+      pedidos: prev.pedidos.map((p) =>
+        p.id === pedido.id ? { ...p, deletedAt: agora, atualizadoEm: agora } : p,
+      ),
+    }));
+    onClose();
+  };
+
+  const matricularNaChamada = () => {
+    if (pendenciasMatricula.length === 0) return;
+    void updateState((prev) => aplicarMatriculasDePedidos(prev, pendenciasMatricula));
   };
 
   const valorTotal = calcularValorPedido(pedido);
-  const totalExemplares = pedido.itens.reduce((acc, i) => acc + i.quantidade, 0);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/15 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-stretch justify-end bg-black/30 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <aside
         aria-labelledby="drawer-family-title"
-        className="w-full max-w-lg bg-surface h-full overflow-y-auto border-l border-outline-variant shadow-sm flex flex-col justify-between"
+        className="w-full sm:w-[460px] bg-surface-container-lowest max-h-[92dvh] sm:max-h-none sm:h-full rounded-t-3xl sm:rounded-none border-t sm:border-t-0 sm:border-l border-outline-variant shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Frosted Translucent Header */}
-        <header className="px-6 py-4 bg-surface-bright/85 backdrop-blur-xl border-b border-outline-variant sticky top-0 z-10 space-y-3">
-          {/* Top-Right Compact Action Bar */}
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setEditandoDados((v) => !v)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-surface-container text-on-surface border border-outline-variant font-label text-label-md hover:bg-surface-container-high transition-colors"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              <span>Editar dados</span>
-            </button>
+        {/* Drag Handle Mobile */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5">
+          <span className="w-10 h-1 rounded-full bg-outline-variant" />
+        </div>
 
-            <button
-              type="button"
-              onClick={() => setEditandoItens((v) => !v)}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full font-label text-label-md transition-colors ${
-                editandoItens
-                  ? 'bg-primary text-on-primary'
-                  : 'bg-primary-container text-primary hover:bg-primary-container/80'
-              }`}
+        {/* Header Limpo estilo Stitch */}
+        <header className="px-6 py-4 sm:py-5 border-b border-outline-variant flex items-start justify-between gap-4 shrink-0">
+          <div className="min-w-0">
+            <h2
+              id="drawer-family-title"
+              className="font-headline text-headline-sm text-on-surface tracking-tight truncate"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{editandoItens ? 'Concluir itens' : 'Editar itens'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Fechar gaveta"
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Family Identity & Status */}
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2
-                id="drawer-family-title"
-                className="font-headline text-headline-md text-on-surface"
-              >
-                {pedido.responsavelNome}
-              </h2>
-              <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-label-md ${
-                  pedido.statusPagamento === 'Pago'
-                    ? 'bg-success-container text-on-success-container'
-                    : pedido.statusPagamento === 'Subsidiado'
-                      ? 'bg-secondary-container text-on-secondary-container'
-                      : pedido.statusPagamento === 'Parcial'
-                        ? 'bg-primary-container text-on-primary-container'
-                        : pedido.statusPagamento === 'Cancelado'
-                          ? 'bg-error-container text-on-error-container'
-                          : 'bg-warning-container text-on-warning-container'
-                }`}
-              >
-                {pedido.statusPagamento}
-              </span>
-              {pedido.tardio && (
-                <span className="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
-                  Tardio
-                </span>
-              )}
-            </div>
-            <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
-              WhatsApp: {pedido.responsavelWhatsapp || 'Não informado'}
-              {pedido.observacao ? ` • ${pedido.observacao}` : ''}
+              {pedido.responsavelNome}
+            </h2>
+            <p className="font-body text-body-sm text-on-surface-variant mt-0.5 tabular-nums truncate">
+              {pedido.responsavelWhatsapp || 'Sem WhatsApp cadastrado'}
+              {pedido.observacao ? ` · ${pedido.observacao}` : ''}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar"
+            className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </header>
 
-        {/* Main Body */}
-        <div className="p-6 flex flex-col gap-6 flex-1">
-          {editandoDados && (
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+          {/* Aviso de Matrícula na Chamada (1 clique) */}
+          {pendenciasMatricula.length > 0 && (
+            <div className="rounded-xl border border-primary/25 bg-primary-container/25 p-3.5 flex flex-col gap-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-label text-label-md text-primary font-semibold">
+                    Não matriculado na chamada
+                  </p>
+                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                    {pendenciasMatricula
+                      .map((p) => `${p.nome} (${p.classeNome})`)
+                      .join(', ')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={matricularNaChamada}
+                className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-on-primary font-label text-label-sm hover:opacity-95 active:scale-95 transition-all"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                Matricular na chamada da turma
+              </button>
+            </div>
+          )}
+
+          {/* Edição de Dados (quando modoEdicao = true) */}
+          {modoEdicao && (
             <form
               onSubmit={salvarDadosResponsavel}
-              className="p-4 rounded-2xl bg-surface-container-lowest border border-outline-variant flex flex-col gap-3"
+              className="p-4 rounded-xl bg-surface-container-low border border-outline-variant space-y-3"
             >
-              <h3 className="font-label text-label-md text-on-surface-variant uppercase tracking-wider">
-                Alterar dados do responsável
+              <h3 className="font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
+                Editar Dados do Responsável
               </h3>
               <input
                 type="text"
@@ -322,84 +363,72 @@ export function OrderDrawer({
                 value={editNome}
                 onChange={(e) => setEditNome(e.target.value)}
                 placeholder="Nome do responsável *"
-                className="w-full min-h-11 px-3.5 rounded-xl border border-outline-variant bg-surface-container-low focus:border-apple-blue focus:outline-none"
+                className="w-full min-h-10 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest font-body text-body-sm text-on-surface"
               />
               <input
                 type="tel"
                 value={editWhatsapp}
                 onChange={(e) => setEditWhatsapp(e.target.value)}
                 placeholder="WhatsApp com DDD"
-                className="w-full min-h-11 px-3.5 rounded-xl border border-outline-variant bg-surface-container-low focus:border-apple-blue focus:outline-none"
+                className="w-full min-h-10 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest font-body text-body-sm text-on-surface"
               />
               <input
                 type="text"
                 value={editObs}
                 onChange={(e) => setEditObs(e.target.value)}
                 placeholder="Observação (opcional)"
-                className="w-full min-h-11 px-3.5 rounded-xl border border-outline-variant bg-surface-container-low focus:border-apple-blue focus:outline-none"
+                className="w-full min-h-10 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest font-body text-body-sm text-on-surface"
               />
               <div className="flex justify-end gap-2">
                 <button
-                  type="button"
-                  onClick={() => setEditandoDados(false)}
-                  className="min-h-9 px-4 rounded-full border border-outline-variant font-label text-label-md"
-                >
-                  Cancelar
-                </button>
-                <button
                   type="submit"
-                  className="min-h-9 px-4 rounded-full bg-primary text-on-primary font-label text-label-md"
+                  className="px-4 py-1.5 rounded-lg bg-primary text-on-primary font-label text-label-sm"
                 >
-                  Salvar
+                  Salvar dados
                 </button>
               </div>
             </form>
           )}
 
-          {/* Revistas Solicitadas (Inset Grouped List) */}
-          <section aria-label="Revistas solicitadas" className="space-y-2">
-            <div className="flex items-center justify-between px-1">
-              <h3 className="font-label text-label-md text-on-surface-variant uppercase tracking-wider">
-                Revistas solicitadas
-              </h3>
-              <span className="font-label text-label-md text-on-surface-variant tabular-nums">
-                {totalExemplares} {totalExemplares === 1 ? 'exemplar' : 'exemplares'}
-              </span>
-            </div>
+          {/* 1. Itens do Pedido */}
+          <section className="space-y-3">
+            <h3 className="font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
+              Itens do Pedido
+            </h3>
 
-            <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant divide-y divide-outline-variant overflow-hidden">
+            <div className="divide-y divide-outline-variant/60 border border-outline-variant rounded-xl bg-surface-container-lowest overflow-hidden">
               {pedido.itens.map((item) =>
-                editandoItens ? (
+                modoEdicao ? (
                   <div
                     key={item.id}
-                    className="px-4 py-3 flex items-center justify-between gap-3"
+                    className="p-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <p className="font-title text-title-md text-on-surface truncate">
+                      <p className="font-body text-body-md font-medium text-on-surface truncate">
                         {item.classe} ({item.edicao})
                       </p>
-                      <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                      <p className="font-body text-label-sm text-on-surface-variant tabular-nums">
                         {formatBRL(item.precoVendaUnitario)} un.
-                        {item.paraQuem ? ` • ${item.paraQuem}` : ''}
+                        {item.paraQuem ? ` · para ${item.paraQuem}` : ''}
                       </p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         onClick={() => alterarQtdItem(item.id, -1)}
-                        aria-label="Diminuir quantidade"
-                        className="w-8 h-8 rounded-full border border-outline-variant bg-surface-container flex items-center justify-center"
+                        aria-label="Diminuir"
+                        className="w-7 h-7 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
-                      <span className="w-7 text-center font-mono text-mono-md tabular-nums">
+                      <span className="w-6 text-center font-mono text-label-md tabular-nums">
                         {item.quantidade}
                       </span>
                       <button
                         type="button"
                         onClick={() => alterarQtdItem(item.id, 1)}
-                        aria-label="Aumentar quantidade"
-                        className="w-8 h-8 rounded-full border border-outline-variant bg-surface-container flex items-center justify-center"
+                        aria-label="Aumentar"
+                        className="w-7 h-7 rounded-md border border-outline-variant bg-surface-container-low flex items-center justify-center"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -408,7 +437,7 @@ export function OrderDrawer({
                           type="button"
                           onClick={() => removerItemPedido(item.id)}
                           aria-label="Remover item"
-                          className="w-8 h-8 rounded-full flex items-center justify-center text-error hover:bg-error-container ml-1"
+                          className="w-7 h-7 rounded-md flex items-center justify-center text-error hover:bg-error-container/50 ml-0.5"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -416,50 +445,45 @@ export function OrderDrawer({
                     </div>
                   </div>
                 ) : (
-                  <button
+                  <div
                     key={item.id}
-                    type="button"
-                    onClick={() => toggleEntregaItem(item.id)}
-                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-surface-container-low transition-colors"
+                    className="p-3.5 flex items-center justify-between gap-3"
                   >
-                    <div className="min-w-0 flex flex-col gap-0.5">
-                      <span className="font-title text-title-md text-on-surface">
+                    <div className="min-w-0">
+                      <p className="font-body text-body-md text-on-surface">
+                        {item.quantidade > 1 ? `${item.quantidade}× ` : ''}
                         {item.classe} ({item.edicao})
-                      </span>
-                      <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
-                        {item.quantidade} un. × {formatBRL(item.precoVendaUnitario)}
-                        {item.paraQuem ? ` • ${item.paraQuem}` : ''}
-                      </span>
+                        {item.paraQuem ? ` · para ${item.paraQuem}` : ''} ·{' '}
+                        <span className="tabular-nums font-medium">
+                          {formatBRL(item.quantidade * item.precoVendaUnitario)}
+                        </span>
+                      </p>
                     </div>
-
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="font-title text-title-md text-on-surface tabular-nums">
-                        {formatBRL(item.quantidade * item.precoVendaUnitario)}
-                      </span>
-                      <span
-                        className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
-                          item.entregue
-                            ? 'bg-success text-on-success'
-                            : 'border-2 border-outline-variant bg-surface-container-lowest'
-                        }`}
-                      >
-                        {item.entregue && <Check className="w-3.5 h-3.5" />}
-                      </span>
-                    </div>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleEntregaItem(item.id)}
+                      className={`shrink-0 transition-colors active:scale-95 ${
+                        item.entregue
+                          ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm'
+                          : 'px-3 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm hover:bg-surface-container'
+                      }`}
+                    >
+                      {item.entregue ? 'Entregue ✓' : 'Marcar entregue'}
+                    </button>
+                  </div>
                 ),
               )}
             </div>
 
-            {editandoItens && catalogoAtivo.length > 0 && (
+            {modoEdicao && catalogoAtivo.length > 0 && (
               <form
                 onSubmit={adicionarItemPedido}
-                className="p-3.5 rounded-2xl border border-outline-variant bg-surface-container-lowest flex flex-col gap-2"
+                className="p-3 rounded-xl border border-outline-variant bg-surface-container-low space-y-2"
               >
                 <select
                   value={novoItemCatalogoId || catalogoAtivo[0]?.id || ''}
                   onChange={(e) => setNovoItemCatalogoId(e.target.value)}
-                  className="w-full min-h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-low font-body text-body-sm"
+                  className="w-full min-h-9 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-body text-body-sm"
                 >
                   {catalogoAtivo.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -471,44 +495,79 @@ export function OrderDrawer({
                   <input
                     type="text"
                     value={novoItemParaQuem}
-                    onChange={(e) => setNovoItemParaQuem(e.target.value)}
-                    placeholder="Para quem? (opcional)"
-                    className="flex-1 min-h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-low font-body text-body-sm"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setNovoItemParaQuem(val);
+                      const exata = pessoasAtivas.find(
+                        (p) => p.nome.trim().toLowerCase() === val.trim().toLowerCase(),
+                      );
+                      setNovoItemPessoaId(exata?.id);
+                    }}
+                    placeholder="Para quem? Buscar aluno matriculado..."
+                    className="flex-1 min-h-9 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-body text-body-sm"
                   />
                   <button
                     type="submit"
-                    className="min-h-10 px-4 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-1"
+                    className="min-h-9 px-3 rounded-lg bg-primary text-on-primary font-label text-label-sm inline-flex items-center gap-1"
                   >
-                    <Plus className="w-4 h-4" /> Adicionar
+                    <Plus className="w-3.5 h-3.5" /> Add
                   </button>
                 </div>
+                {novoItemParaQuem.trim().length > 0 && !novoItemPessoaId && (
+                  <div className="rounded-lg border border-outline-variant bg-surface-container-lowest divide-y divide-outline-variant overflow-hidden shadow-sm">
+                    {pessoasAtivas
+                      .filter((p) =>
+                        p.nome.toLowerCase().includes(novoItemParaQuem.trim().toLowerCase()),
+                      )
+                      .slice(0, 6)
+                      .map((p) => {
+                        const cls = state.classes.find((c) => c.id === p.classeId)?.nome;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setNovoItemParaQuem(p.nome);
+                              setNovoItemPessoaId(p.id);
+                            }}
+                            className="w-full px-3 py-2 text-left flex items-center justify-between gap-2 hover:bg-surface-container-low transition-colors"
+                          >
+                            <span className="font-body text-body-sm text-on-surface truncate">
+                              {p.nome}
+                            </span>
+                            {cls && (
+                              <span className="font-label text-[11px] text-on-surface-variant shrink-0">
+                                {cls}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                  </div>
+                )}
               </form>
             )}
           </section>
 
-          {/* Calculated Total Card */}
-          <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant px-5 py-4 flex items-center justify-between">
-            <span className="font-label text-label-lg text-on-surface-variant">
-              Total calculado
-            </span>
-            <span className="font-headline text-headline-md text-on-surface tabular-nums">
-              {formatBRL(valorTotal)}
-            </span>
-          </div>
+          {/* 2. Pagamento (Total + Chips pill na mesma seção, igual ao Stitch) */}
+          <section className="space-y-3">
+            <div className="flex items-baseline justify-between">
+              <h3 className="font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
+                Pagamento
+              </h3>
+              <span className="font-headline text-headline-md text-on-surface tabular-nums">
+                {formatBRL(valorTotal)}
+              </span>
+            </div>
 
-          {/* Pagamento Rápido */}
-          <section className="space-y-2">
-            <h3 className="font-label text-label-md text-on-surface-variant uppercase tracking-wider px-1">
-              Status do pagamento
-            </h3>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => setPagamento('PIX', 'Pendente')}
-                className={`min-h-10 px-3 rounded-xl border font-label text-label-md transition-colors ${
+                className={`px-3 py-1.5 rounded-full font-label text-label-md transition-colors ${
                   pedido.statusPagamento === 'Pendente'
-                    ? 'bg-warning-container border-warning text-on-warning-container'
-                    : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                    ? 'bg-warning-container text-on-warning-container font-semibold border border-warning/40'
+                    : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container'
                 }`}
               >
                 Pendente
@@ -516,35 +575,24 @@ export function OrderDrawer({
               <button
                 type="button"
                 onClick={() => setPagamento('PIX', 'Pago')}
-                className={`min-h-10 px-3 rounded-xl border font-label text-label-md transition-colors ${
+                className={`px-3 py-1.5 rounded-full font-label text-label-md transition-colors ${
                   pedido.statusPagamento === 'Pago' && pedido.formaPagamento === 'PIX'
-                    ? 'bg-success-container border-success text-on-success-container'
-                    : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                    ? 'bg-success text-white font-semibold'
+                    : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container'
                 }`}
               >
-                Pago · PIX
+                Pago PIX
               </button>
               <button
                 type="button"
                 onClick={() => setPagamento('Dinheiro', 'Pago')}
-                className={`min-h-10 px-3 rounded-xl border font-label text-label-md transition-colors ${
+                className={`px-3 py-1.5 rounded-full font-label text-label-md transition-colors ${
                   pedido.statusPagamento === 'Pago' && pedido.formaPagamento === 'Dinheiro'
-                    ? 'bg-success-container border-success text-on-success-container'
-                    : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                    ? 'bg-success text-white font-semibold'
+                    : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container'
                 }`}
               >
-                Pago · Dinheiro
-              </button>
-              <button
-                type="button"
-                onClick={() => setPagamento('Subsidiado', 'Subsidiado')}
-                className={`min-h-10 px-3 rounded-xl border font-label text-label-md transition-colors ${
-                  pedido.statusPagamento === 'Subsidiado'
-                    ? 'bg-secondary-container border-secondary text-on-secondary-container'
-                    : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:bg-surface-container'
-                }`}
-              >
-                Subsidiado
+                Pago Dinheiro
               </button>
               <button
                 type="button"
@@ -555,56 +603,59 @@ export function OrderDrawer({
                     Number(valorParcialStr.replace(',', '.')) || pedido.valorPago || 0,
                   )
                 }
-                className={`min-h-10 px-3 rounded-xl border font-label text-label-md transition-colors ${
+                className={`px-3 py-1.5 rounded-full font-label text-label-md transition-colors ${
                   pedido.statusPagamento === 'Parcial'
-                    ? 'bg-primary-container border-primary text-primary'
-                    : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                    ? 'bg-primary text-on-primary font-semibold'
+                    : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container'
                 }`}
               >
                 Parcial
               </button>
               <button
                 type="button"
-                onClick={() => setPagamento(pedido.formaPagamento, 'Cancelado')}
-                className={`min-h-10 px-3 rounded-xl border font-label text-label-md inline-flex items-center justify-center gap-1 transition-colors ${
-                  pedido.statusPagamento === 'Cancelado'
-                    ? 'bg-error-container border-error text-on-error-container'
-                    : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                onClick={() => setPagamento('Subsidiado', 'Subsidiado')}
+                className={`px-3 py-1.5 rounded-full font-label text-label-md transition-colors ${
+                  pedido.statusPagamento === 'Subsidiado'
+                    ? 'bg-primary-container text-primary font-semibold border border-primary/30'
+                    : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container'
                 }`}
               >
-                <Ban className="w-3.5 h-3.5" /> Cancelar
+                Subsidiado
               </button>
             </div>
 
             {pedido.statusPagamento === 'Parcial' && (
-              <div className="p-3.5 rounded-2xl bg-surface-container-lowest border border-outline-variant flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <label className="font-label text-label-md text-on-surface">Já pago (R$):</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={valorParcialStr}
-                    onChange={(e) => salvarValorParcial(e.target.value)}
-                    placeholder="0,00"
-                    className="w-28 min-h-9 px-2.5 rounded-lg border border-outline-variant bg-surface-container-low font-mono text-mono-md tabular-nums"
-                  />
+              <div className="pt-1 space-y-1">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="partial-amount"
+                    className="font-label text-label-sm text-on-surface-variant"
+                  >
+                    Valor pago (parcial)
+                  </label>
+                  <span className="font-label text-label-sm text-warning tabular-nums">
+                    Falta {formatBRL(Math.max(0, valorTotal - (pedido.valorPago ?? 0)))}
+                  </span>
                 </div>
-                <span className="font-label text-label-md text-on-surface-variant tabular-nums">
-                  Falta:{' '}
-                  <strong className="text-warning">
-                    {formatBRL(Math.max(0, valorTotal - (pedido.valorPago ?? 0)))}
-                  </strong>
-                </span>
+                <input
+                  id="partial-amount"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={valorParcialStr}
+                  onChange={(e) => salvarValorParcial(e.target.value)}
+                  placeholder="0,00"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant font-mono text-body-sm text-on-surface tabular-nums"
+                />
               </div>
             )}
           </section>
 
-          {/* WhatsApp Message Preview */}
-          <section className="space-y-2">
-            <div className="flex items-center justify-between px-1">
-              <h3 className="font-label text-label-md text-on-surface-variant uppercase tracking-wider">
-                Prévia da mensagem
+          {/* 3. Mensagem WhatsApp */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
+                Mensagem WhatsApp
               </h3>
               {pedido.ultimaMensagemEm && (
                 <span className="font-body text-label-sm text-on-surface-variant tabular-nums">
@@ -613,11 +664,12 @@ export function OrderDrawer({
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {(
                 [
                   { id: 'confirmacao', label: 'Confirmação' },
-                  { id: 'cobranca', label: 'Cobrança PIX' },
+                  { id: 'cobranca', label: 'Cobrança' },
+                  { id: 'recibo', label: 'Pago ✓' },
                   { id: 'chegada', label: 'Chegaram!' },
                 ] as const
               ).map((btn) => (
@@ -625,9 +677,9 @@ export function OrderDrawer({
                   key={btn.id}
                   type="button"
                   onClick={() => trocarTipoMensagem(btn.id)}
-                  className={`min-h-9 px-2 rounded-full border font-label text-label-md transition-colors ${
+                  className={`py-1.5 px-2 rounded-lg border font-label text-label-sm transition-colors ${
                     msgTipo === btn.id
-                      ? 'bg-primary-container border-primary text-primary'
+                      ? 'bg-primary-container border-primary/40 text-primary font-semibold'
                       : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:bg-surface-container'
                   }`}
                 >
@@ -637,49 +689,89 @@ export function OrderDrawer({
             </div>
 
             <textarea
-              rows={5}
+              rows={4}
               value={mensagem}
               onChange={(e) => setMensagem(e.target.value)}
-              className="w-full rounded-2xl border border-outline-variant bg-surface-container-lowest p-4 font-body text-body-sm text-on-surface leading-relaxed focus:border-apple-blue focus:outline-none"
+              className="w-full rounded-xl border border-outline-variant bg-surface-container-low p-3 font-body text-body-sm text-on-surface leading-relaxed"
             />
 
-            <button
-              type="button"
-              onClick={enviarWhatsApp}
-              disabled={!pedido.responsavelWhatsapp}
-              className="w-full min-h-11 rounded-full bg-success text-on-success font-label text-label-lg flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50 transition-opacity"
-            >
-              <MessageCircle className="w-4 h-4" />
-              Enviar no WhatsApp
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={enviarWhatsApp}
+                disabled={!pedido.responsavelWhatsapp}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-success text-white font-label text-label-lg hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-50"
+              >
+                <MessageCircle className="w-[18px] h-[18px]" />
+                <span>Enviar Cobrança / Confirmação no WhatsApp</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void copiarMensagem()}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-lg hover:bg-surface-container transition-colors"
+              >
+                {msgCopiada ? (
+                  <Check className="w-[18px] h-[18px] text-success" />
+                ) : (
+                  <Copy className="w-[18px] h-[18px]" />
+                )}
+                <span>{msgCopiada ? 'Mensagem copiada!' : 'Copiar mensagem'}</span>
+              </button>
+            </div>
           </section>
         </div>
 
-        {/* Footer Delete */}
-        <footer className="px-6 py-3.5 border-t border-outline-variant bg-surface-bright/80 backdrop-blur-xl flex items-center justify-between">
-          {!confirmDelete ? (
-            <button
-              type="button"
-              onClick={() => setConfirmDelete(true)}
-              className="min-h-9 px-3 rounded-full text-error font-label text-label-md inline-flex items-center gap-1.5 hover:bg-error-container transition-colors"
-            >
-              <Trash2 className="w-4 h-4" /> Excluir pedido
-            </button>
+        {/* Rodapé limpo estilo Stitch: Editar Pedido | Cancelar / Excluir */}
+        <footer className="px-6 py-4 border-t border-outline-variant flex items-center justify-between gap-2 shrink-0 bg-surface-container-lowest safe-bottom">
+          {!confirmAcaoPerigosa ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setModoEdicao((v) => !v)}
+                className={`px-4 py-2 rounded-lg border font-label text-label-md inline-flex items-center gap-1.5 transition-colors ${
+                  modoEdicao
+                    ? 'bg-primary text-on-primary border-primary'
+                    : 'border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container'
+                }`}
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                {modoEdicao ? 'Concluir Edição' : 'Editar Pedido'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setConfirmAcaoPerigosa(true)}
+                className="px-3 py-2 rounded-lg text-error font-label text-label-md hover:bg-error-container/40 transition-colors"
+              >
+                Cancelar / Excluir
+              </button>
+            </>
           ) : (
-            <div className="flex items-center gap-2 w-full justify-between">
-              <span className="font-label text-label-md text-error">Confirmar exclusão?</span>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(false)}
-                  className="min-h-9 px-3 rounded-full border border-outline-variant font-label text-label-md"
-                >
-                  Cancelar
-                </button>
+            <div className="flex items-center justify-between gap-2 w-full">
+              <button
+                type="button"
+                onClick={() => setConfirmAcaoPerigosa(false)}
+                className="px-3 py-1.5 rounded-lg border border-outline-variant font-label text-label-sm text-on-surface"
+              >
+                Voltar
+              </button>
+              <div className="flex items-center gap-2">
+                {pedido.statusPagamento !== 'Cancelado' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPagamento(pedido.formaPagamento, 'Cancelado');
+                      setConfirmAcaoPerigosa(false);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-warning-container text-on-warning-container font-label text-label-sm"
+                  >
+                    Cancelar status
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={excluirPedido}
-                  className="min-h-9 px-4 rounded-full bg-error text-on-error font-label text-label-md"
+                  className="px-3 py-1.5 rounded-lg bg-error text-on-error font-label text-label-sm"
                 >
                   Excluir
                 </button>

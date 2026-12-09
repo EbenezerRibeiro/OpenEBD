@@ -278,7 +278,11 @@ function MainRouter() {
         />
       )}
       {route === 'chamada' && (
-        <ChamadaPage onNavigate={handleNavigate} lockedClasseId={lockedClasseId} />
+        <ChamadaPage
+          onNavigate={handleNavigate}
+          lockedClasseId={lockedClasseId}
+          perfil={perfil}
+        />
       )}
       {route === 'pessoas' && (
         <PessoasPage

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CloudDownload, KeyRound, X } from 'lucide-react';
 import { decodificarConvite, type ConviteEquipePayload } from '../domain/invite.ts';
 import { sincronizarComTurso } from '../domain/turso.ts';
-import { criarTrimestre, isNotDeleted } from '../domain/business.ts';
+import { calcularDatasTrimestre, criarTrimestre, isNotDeleted } from '../domain/business.ts';
 import { criarClasse } from '../domain/attendance.ts';
 import { saveAppState } from '../storage/db.ts';
 import { useApp } from '../context/AppContext.tsx';
@@ -61,20 +61,16 @@ export function InviteAcceptModal({
       // Garante um trimestre e a classe do convite caso o dispositivo esteja zerado (modo offline)
       if (nextState.trimestres.filter(isNotDeleted).length === 0) {
         const hoje = new Date();
-        const ano = hoje.getFullYear();
-        const num = Math.floor(hoje.getMonth() / 3) + 1;
-        const limite = new Date(hoje.getTime() + 15 * 86400000).toISOString().slice(0, 10);
+        const datas = calcularDatasTrimestre(
+          hoje.getFullYear(),
+          Math.floor(hoje.getMonth() / 3) + 1,
+        );
         nextState = {
           ...nextState,
           trimestres: [
             ...nextState.trimestres,
             criarTrimestre({
-              nome: `${num}º Trimestre ${ano}`,
-              ano,
-              numero: num,
-              dataLimitePedido: limite,
-              dataPrevisaoChegada: '',
-              dataInicioAulas: '',
+              ...datas,
               ativo: true,
             }),
           ],

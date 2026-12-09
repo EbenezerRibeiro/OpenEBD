@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  BookOpen,
   ChevronRight,
   ClipboardCheck,
   KeyRound,
@@ -10,7 +11,6 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
-import logoUrl from '../assets/openebd_logo.png';
 import { diasAteDataLimite, formatDataBR, isNotDeleted } from '../domain/business.ts';
 import type { ConviteEquipePayload } from '../domain/invite.ts';
 import { InviteAcceptModal } from '../components/InviteAcceptModal.tsx';
@@ -119,13 +119,11 @@ export function WelcomeProfilePage({
       </button>
 
       <div className="w-full max-w-xl mx-auto flex flex-col items-center gap-8">
-        {/* Cabeçalho Centralizado */}
+        {/* Cabeçalho Centralizado (fiel ao Stitch) */}
         <header className="flex flex-col items-center text-center gap-3">
-          <img
-            src={logoUrl}
-            alt="Logo OpenEBD"
-            className="w-16 h-16 rounded-2xl object-cover border border-outline-variant bg-surface-container-lowest"
-          />
+          <div className="w-14 h-14 rounded-2xl bg-primary-container/60 text-primary flex items-center justify-center border border-primary/15">
+            <BookOpen className="w-7 h-7" />
+          </div>
 
           <div className="space-y-1">
             <h1 className="font-display text-display-md-mobile md:text-display-lg text-on-surface">
@@ -285,7 +283,7 @@ export function WelcomeProfilePage({
           )}
 
           <p className="font-body text-label-sm text-outline">
-            OpenEBD v1.0 • 100% Offline & Open Source (MIT)
+            OpenEBD v1.1 • 100% Offline & Open Source (MIT)
           </p>
         </footer>
       </div>

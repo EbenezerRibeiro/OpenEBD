@@ -2,16 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Check,
   HardDriveDownload,
   KeyRound,
   Sparkles,
   Upload,
 } from 'lucide-react';
-import logoUrl from '../assets/openebd_logo.png';
 import {
+  calcularDatasTrimestre,
   criarTrimestre,
   gerarCatalogoPadrao,
+  gerarTrimestresDoAno,
   importJSON,
 } from '../domain/business.ts';
 import { gerarClassesPadrao } from '../domain/attendance.ts';
@@ -91,23 +93,34 @@ export function InitialSetupPage({
   const [pinSecretaria, setPinSecretaria] = useState('');
   const [pinProfessores, setPinProfessores] = useState('');
 
-  // Passo 2: 1º Trimestre
+  // Passo 2: 1º Trimestre (preenchido automaticamente com as 3 datas-chave)
   const hoje = new Date();
   const anoAtual = hoje.getFullYear();
   const numTriAtual = Math.floor(hoje.getMonth() / 3) + 1;
-  const daqui15Dias = new Date(hoje.getTime() + 15 * 86400000).toISOString().slice(0, 10);
+  const datasIniciais = calcularDatasTrimestre(anoAtual, numTriAtual);
 
-  const [triNome, setTriNome] = useState(`${numTriAtual}º Trimestre ${anoAtual}`);
-  const [triAno, setTriAno] = useState(anoAtual);
-  const [triNumero, setTriNumero] = useState(numTriAtual);
-  const [dataLimite, setDataLimite] = useState(daqui15Dias);
-  const [dataChegada, setDataChegada] = useState('');
-  const [dataAulas, setDataAulas] = useState('');
+  const [triNome, setTriNome] = useState(datasIniciais.nome);
+  const [triAno, setTriAno] = useState(datasIniciais.ano);
+  const [triNumero, setTriNumero] = useState<number>(datasIniciais.numero);
+  const [dataLimite, setDataLimite] = useState(datasIniciais.dataLimitePedido);
+  const [dataChegada, setDataChegada] = useState(datasIniciais.dataPrevisaoChegada);
+  const [dataAulas, setDataAulas] = useState(datasIniciais.dataInicioAulas);
   const [descontoEditora, setDescontoEditora] = useState('20');
 
-  // Passo 3: Padrões CBAD
+  const atualizarDatasTrimestre = (novoAno: number, novoNumero: number) => {
+    const d = calcularDatasTrimestre(novoAno, novoNumero);
+    setTriAno(d.ano);
+    setTriNumero(d.numero);
+    setTriNome(d.nome);
+    setDataLimite(d.dataLimitePedido);
+    setDataChegada(d.dataPrevisaoChegada);
+    setDataAulas(d.dataInicioAulas);
+  };
+
+  // Passo 3: Padrões CBAD + Calendário Anual
   const [carregarClasses, setCarregarClasses] = useState(true);
   const [carregarCatalogo, setCarregarCatalogo] = useState(true);
+  const [carregarAnoInteiro, setCarregarAnoInteiro] = useState(true);
 
   const limparPin = (v: string) => v.replace(/\D/g, '').slice(0, 4);
 
@@ -140,6 +153,7 @@ export function InitialSetupPage({
   };
 
   const concluirSetup = async () => {
+    const descPct = Number(descontoEditora.replace(',', '.')) || 0;
     const tri = criarTrimestre({
       nome: triNome,
       ano: triAno,
@@ -147,9 +161,16 @@ export function InitialSetupPage({
       dataLimitePedido: dataLimite,
       dataPrevisaoChegada: dataChegada,
       dataInicioAulas: dataAulas,
-      descontoEditoraPercent: Number(descontoEditora.replace(',', '.')) || 0,
+      descontoEditoraPercent: descPct,
       ativo: true,
     });
+
+    const extrasAno = carregarAnoInteiro
+      ? gerarTrimestresDoAno(triAno, [tri], descPct)
+      : [];
+    const trimestresIniciais = [tri, ...extrasAno].sort(
+      (a, b) => a.ano - b.ano || a.numero - b.numero,
+    );
 
     const classes = carregarClasses ? gerarClassesPadrao() : [];
     const catalogo = carregarCatalogo ? gerarCatalogoPadrao(tri.id) : [];
@@ -163,7 +184,7 @@ export function InitialSetupPage({
         pinSecretaria: pinSecretaria || undefined,
         pinProfessores: pinProfessores || undefined,
       },
-      trimestres: [tri],
+      trimestres: trimestresIniciais,
       classes,
       catalogo,
     }));
@@ -198,30 +219,37 @@ export function InitialSetupPage({
           aria-labelledby="onboarding-title"
           className="w-full rounded-2xl bg-surface-container-lowest border border-outline-variant p-6 sm:p-8 flex flex-col gap-6"
         >
-          {/* Step Indicator */}
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-1.5" aria-hidden="true">
-              {([1, 2, 3] as const).map((s) => (
-                <span
-                  key={s}
-                  className={`h-1.5 w-7 rounded-full transition-colors ${
-                    s <= step ? 'bg-apple-blue' : 'bg-surface-container-highest'
+          {/* Stepper Horizontal (fiel ao Stitch) */}
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { n: 1, label: '1. Igreja & PINs' },
+                { n: 2, label: '2. Trimestre' },
+                { n: 3, label: '3. Padrões CBAD' },
+              ] as const
+            ).map((s) => (
+              <div key={s.n} className="space-y-1.5">
+                <div
+                  className={`h-1.5 rounded-full transition-colors ${
+                    s.n <= step ? 'bg-primary' : 'bg-surface-container-highest'
                   }`}
                 />
-              ))}
-            </div>
-            <span className="font-label text-label-md text-on-surface-variant tabular-nums">
-              Passo {step} de 3
-            </span>
+                <span
+                  className={`block font-label text-[11px] truncate ${
+                    s.n === step ? 'text-primary font-semibold' : 'text-on-surface-variant'
+                  }`}
+                >
+                  {s.label}
+                </span>
+              </div>
+            ))}
           </div>
 
           {/* Header */}
           <header className="space-y-2">
-            <img
-              src={logoUrl}
-              alt="Logo OpenEBD"
-              className="w-11 h-11 rounded-xl object-cover border border-outline-variant"
-            />
+            <div className="w-12 h-12 rounded-2xl bg-primary-container/60 text-primary flex items-center justify-center">
+              <BookOpen className="w-6 h-6" />
+            </div>
             <h1
               id="onboarding-title"
               className="font-display text-headline-lg text-on-surface"
@@ -378,7 +406,14 @@ export function InitialSetupPage({
                   <input
                     type="number"
                     value={triAno}
-                    onChange={(e) => setTriAno(Number(e.target.value))}
+                    onChange={(e) => {
+                      const novoAno = Number(e.target.value);
+                      if (novoAno >= 2020 && novoAno <= 2100) {
+                        atualizarDatasTrimestre(novoAno, triNumero);
+                      } else {
+                        setTriAno(novoAno);
+                      }
+                    }}
                     className="w-full min-h-11 px-3 rounded-xl border border-outline-variant bg-surface-container-low font-mono"
                   />
                 </div>
@@ -388,7 +423,7 @@ export function InitialSetupPage({
                   </label>
                   <select
                     value={triNumero}
-                    onChange={(e) => setTriNumero(Number(e.target.value))}
+                    onChange={(e) => atualizarDatasTrimestre(triAno, Number(e.target.value))}
                     className="w-full min-h-11 px-3 rounded-xl border border-outline-variant bg-surface-container-low"
                   >
                     <option value={1}>1º Trimestre</option>
@@ -398,6 +433,10 @@ export function InitialSetupPage({
                   </select>
                 </div>
               </div>
+
+              <p className="font-body text-label-sm text-on-surface-variant">
+                As datas abaixo são preenchidas automaticamente (1º domingo do trimestre, chegada 1 semana antes e prazo 3 semanas antes). Você pode ajustar se preferir.
+              </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
@@ -488,6 +527,23 @@ export function InitialSetupPage({
                     type="checkbox"
                     checked={carregarCatalogo}
                     onChange={(e) => setCarregarCatalogo(e.target.checked)}
+                    className="w-5 h-5 accent-primary shrink-0"
+                  />
+                </label>
+
+                <label className="px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer">
+                  <div>
+                    <p className="font-title text-title-md text-on-surface">
+                      Calendário completo de {triAno} (4 trimestres)
+                    </p>
+                    <p className="font-body text-body-sm text-on-surface-variant">
+                      Já deixa todos os trimestres de {triAno} cadastrados com 1ª aula, chegada e prazo de pedido.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={carregarAnoInteiro}
+                    onChange={(e) => setCarregarAnoInteiro(e.target.checked)}
                     className="w-5 h-5 accent-primary shrink-0"
                   />
                 </label>

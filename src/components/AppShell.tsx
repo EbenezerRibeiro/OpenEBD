@@ -1,18 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
-  Calculator,
+  BookOpen,
   ChevronsUpDown,
   ClipboardCheck,
+  Cloud,
   Download,
   Home,
   Moon,
   PlusCircle,
-  ReceiptText,
-  ShieldCheck,
-  SlidersHorizontal,
+  Settings,
+  ShoppingBag,
   Sun,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import logoUrl from '../assets/openebd_logo.png';
@@ -72,21 +73,16 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'inicio', label: 'Início', shortLabel: 'Início', icon: Home, showInMobileBar: true },
-  { id: 'dashboard', label: 'Pedidos', shortLabel: 'Pedidos', icon: ReceiptText, showInMobileBar: true },
+  { id: 'dashboard', label: 'Pedidos', shortLabel: 'Pedidos', icon: ShoppingBag, showInMobileBar: true },
   { id: 'chamada', label: 'Chamada', shortLabel: 'Chamada', icon: ClipboardCheck, showInMobileBar: true },
   { id: 'pessoas', label: 'Pessoas & Classes', shortLabel: 'Pessoas', icon: Users, showInMobileBar: true },
   { id: 'novo-pedido', label: 'Novo Pedido', shortLabel: 'Pedir', icon: PlusCircle, showInMobileBar: false },
-  { id: 'financeiro', label: 'Livraria & Finanças', shortLabel: 'Finanças', icon: Calculator, showInMobileBar: false },
-  { id: 'configuracao', label: 'Catálogo & Ajustes', shortLabel: 'Ajustes', icon: SlidersHorizontal, showInMobileBar: true },
-  { id: 'backup', label: 'Equipe & Backup', shortLabel: 'Equipe', icon: ShieldCheck, showInMobileBar: false },
+  { id: 'financeiro', label: 'Livraria & Finanças', shortLabel: 'Finanças', icon: Wallet, showInMobileBar: false },
+  { id: 'configuracao', label: 'Catálogo & Ajustes', shortLabel: 'Ajustes', icon: Settings, showInMobileBar: true },
+  { id: 'backup', label: 'Equipe & Backup', shortLabel: 'Equipe', icon: Cloud, showInMobileBar: false },
 ];
 
-const ROUTES_WITH_DEADLINE_BANNER: ReadonlyArray<AppRoute> = [
-  'inicio',
-  'dashboard',
-  'novo-pedido',
-  'financeiro',
-];
+const ROUTES_WITH_DEADLINE_BANNER: ReadonlyArray<AppRoute> = ['inicio'];
 
 export function AppShell({
   route,
@@ -132,7 +128,19 @@ export function AppShell({
   const diasRestantes = trimestreAtivo ? diasAteDataLimite(trimestreAtivo.dataLimitePedido) : null;
 
   const allowedRoutes = ALLOWED_ROUTES_BY_PROFILE[perfil];
-  const visibleNavItems = NAV_ITEMS.filter((i) => allowedRoutes.includes(i.id));
+  const visibleNavItems = NAV_ITEMS.filter((i) => {
+    if (!allowedRoutes.includes(i.id)) return false;
+    // Na Secretaria Desktop, "Novo Pedido" já tem CTA pill no topo de Início e Pedidos
+    if (perfil === 'secretaria' && i.id === 'novo-pedido') return false;
+    return true;
+  });
+
+  const primaryDesktopNav = visibleNavItems.filter((i) =>
+    ['inicio', 'dashboard', 'chamada', 'pessoas', 'novo-pedido'].includes(i.id),
+  );
+  const managementDesktopNav = visibleNavItems.filter((i) =>
+    ['financeiro', 'backup', 'configuracao'].includes(i.id),
+  );
 
   const trimestresVisiveis = state.trimestres.filter(isNotDeleted);
   const pedidosAtivosCount = trimestreAtivo
@@ -156,52 +164,56 @@ export function AppShell({
   };
 
   const mobileNavItems = visibleNavItems.filter((i) => i.showInMobileBar || perfil !== 'secretaria');
+  const currentNavLabel =
+    NAV_ITEMS.find((i) => i.id === route)?.label ?? 'OpenEBD';
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-surface text-on-surface">
-      {/* Left Translucent Sidebar (240px — Apple HIG + Linear) */}
-      <aside className="hidden md:flex md:flex-col md:w-60 md:shrink-0 md:fixed md:inset-y-0 bg-surface-bright/80 backdrop-blur-xl border-r border-outline-variant px-4 py-6 justify-between print:hidden">
-        <div className="space-y-6">
-          {/* Brand Mark */}
-          <div className="flex items-center justify-between px-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <img
-                src={logoUrl}
-                alt="Logo OpenEBD"
-                className="w-7 h-7 rounded-lg object-cover border border-outline-variant shrink-0"
-              />
-              <span className="font-title text-title-md text-on-surface truncate">OpenEBD</span>
+      {/* Left Clean Sidebar (256px — estilo Stitch Desktop) */}
+      <aside className="hidden md:flex md:flex-col md:w-64 md:shrink-0 md:fixed md:inset-y-0 bg-surface-container-lowest border-r border-outline-variant/60 px-4 py-6 justify-between print:hidden">
+        <div>
+          {/* Brand Mark + Seletor de Trimestre Integrado */}
+          <div className="flex items-center gap-3 px-3 mb-7">
+            <img
+              src={logoUrl}
+              alt="Logo OpenEBD"
+              className="w-9 h-9 rounded-xl object-cover border border-outline-variant/70 shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-title text-title-md text-on-surface font-bold tracking-tight truncate">
+                  OpenEBD
+                </span>
+                <span className="font-mono text-[10px] text-on-surface-variant">v1.1</span>
+              </div>
+              {trimestresVisiveis.length > 0 && (
+                <div className="relative inline-flex items-center mt-0.5 max-w-full">
+                  <label htmlFor="sidebar-quarter-select" className="sr-only">
+                    Selecionar trimestre
+                  </label>
+                  <select
+                    id="sidebar-quarter-select"
+                    value={trimestreAtivo?.id ?? ''}
+                    onChange={(e) => handleTrocarTrimestre(e.target.value)}
+                    className="appearance-none bg-transparent pr-4 font-label text-label-sm text-primary hover:underline cursor-pointer focus:outline-none truncate max-w-[165px] tabular-nums"
+                  >
+                    {trimestresVisiveis.map((t) => (
+                      <option key={t.id} value={t.id} className="bg-surface-container-lowest text-on-surface">
+                        {t.nome}
+                        {t.finalizado ? ' (Fim)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronsUpDown className="w-3 h-3 text-primary pointer-events-none absolute right-0" />
+                </div>
+              )}
             </div>
-            <span className="font-mono text-label-sm text-on-surface-variant">v1.0</span>
           </div>
 
-          {/* Minimal Quarter Selector Dropdown */}
-          {trimestresVisiveis.length > 0 && (
-            <div className="relative">
-              <label htmlFor="sidebar-quarter-select" className="sr-only">
-                Selecionar trimestre
-              </label>
-              <select
-                id="sidebar-quarter-select"
-                value={trimestreAtivo?.id ?? ''}
-                onChange={(e) => handleTrocarTrimestre(e.target.value)}
-                className="w-full appearance-none rounded-lg bg-surface-container border border-outline-variant px-3 py-2 pr-8 font-label text-label-lg text-on-surface tabular-nums focus:border-apple-blue focus:outline-none focus:ring-2 focus:ring-apple-blue/20 cursor-pointer transition-colors"
-              >
-                {trimestresVisiveis.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.nome}
-                    {t.finalizado ? ' (Finalizado)' : ''}
-                  </option>
-                ))}
-              </select>
-              <ChevronsUpDown className="w-4 h-4 text-on-surface-variant pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
-            </div>
-          )}
-
-          {/* Primary Navigation */}
-          <nav aria-label="Navegação principal">
+          {/* Primary Navigation (Agrupada e limpa) */}
+          <nav aria-label="Navegação principal" className="space-y-5">
             <ul className="space-y-1">
-              {visibleNavItems.map((item) => {
+              {primaryDesktopNav.map((item) => {
                 const Icon = item.icon;
                 const active = route === item.id;
                 return (
@@ -209,14 +221,14 @@ export function AppShell({
                     <button
                       type="button"
                       onClick={() => onNavigate(item.id)}
-                      className={`w-full min-h-10 flex items-center justify-between px-3 py-2 rounded-lg font-label text-label-lg transition-colors duration-state-change text-left ${
+                      className={`w-full min-h-10 flex items-center justify-between px-3 py-2.5 rounded-xl font-label text-label-lg transition-colors duration-state-change text-left ${
                         active
-                          ? 'bg-primary-container text-primary'
+                          ? 'bg-primary-container/70 text-primary font-semibold'
                           : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
                       }`}
                     >
                       <span className="flex items-center gap-3 min-w-0">
-                        <Icon className="w-4 h-4 shrink-0" />
+                        <Icon className="w-5 h-5 shrink-0" />
                         <span className="truncate">{item.label}</span>
                       </span>
                       {item.id === 'dashboard' && pedidosAtivosCount > 0 && (
@@ -235,22 +247,52 @@ export function AppShell({
                 );
               })}
             </ul>
+
+            {managementDesktopNav.length > 0 && (
+              <div className="space-y-1.5 pt-3 border-t border-outline-variant/50">
+                <span className="block px-3 font-label text-[11px] uppercase tracking-wider text-outline">
+                  Gestão
+                </span>
+                <ul className="space-y-1">
+                  {managementDesktopNav.map((item) => {
+                    const Icon = item.icon;
+                    const active = route === item.id;
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(item.id)}
+                          className={`w-full min-h-10 flex items-center gap-3 px-3 py-2.5 rounded-xl font-label text-label-lg transition-colors duration-state-change text-left ${
+                            active
+                              ? 'bg-primary-container/70 text-primary font-semibold'
+                              : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+                          }`}
+                        >
+                          <Icon className="w-5 h-5 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
           </nav>
         </div>
 
-        {/* Subtle Church Context Footer */}
-        <div className="pt-4 border-t border-outline-variant px-2 flex flex-col gap-2">
+        {/* Subtle Pastoral Footer Card estilo Stitch */}
+        <div className="rounded-xl bg-surface-container-low px-3.5 py-3 flex flex-col gap-2.5">
           <div className="min-w-0">
-            <p className="font-label text-label-md text-on-surface truncate">
-              {state.igreja.nome || 'Minha Igreja EBD'}
-            </p>
-            <p className="font-body text-label-sm text-on-surface-variant truncate">
+            <p className="font-label text-label-md text-on-surface font-semibold truncate">
               {perfil === 'professor' && professorClasseNome
                 ? `Prof. • ${professorClasseNome}`
                 : PROFILE_LABEL[perfil]}
             </p>
+            <p className="font-body text-label-sm text-on-surface-variant truncate">
+              {state.igreja.nome || 'Minha Igreja EBD'}
+            </p>
           </div>
-          <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-outline-variant/50">
             {onSwitchProfile ? (
               <button
                 type="button"
@@ -267,7 +309,7 @@ export function AppShell({
               onClick={handleToggleTema}
               aria-label={temaEfetivo === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
               title={temaEfetivo === 'dark' ? 'Modo claro' : 'Modo escuro'}
-              className="w-8 h-8 rounded-lg border border-outline-variant bg-surface-container-low text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors"
+              className="w-8 h-8 rounded-lg border border-outline-variant/70 bg-surface-container-lowest text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors"
             >
               {temaEfetivo === 'dark' ? (
                 <Sun className="w-4 h-4" />
@@ -280,88 +322,67 @@ export function AppShell({
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col md:pl-60 min-w-0">
-        {/* Mobile Sticky Frosted Header */}
-        <header className="md:hidden sticky top-0 z-20 flex items-center justify-between gap-2 bg-surface-bright/85 backdrop-blur-xl border-b border-outline-variant px-4 py-2.5 print:hidden">
-          <div className="flex items-center gap-2 min-w-0">
-            <img
-              src={logoUrl}
-              alt="Logo OpenEBD"
-              className="w-7 h-7 rounded-lg object-cover border border-outline-variant shrink-0"
-            />
-            <span className="font-title text-title-md text-on-surface truncate">OpenEBD</span>
-          </div>
+      <div className="flex-1 flex flex-col md:pl-64 min-w-0">
+        {/* Mobile Sticky Frosted Header (limpo estilo Stitch + Safe Area Android 15) */}
+        <header className="md:hidden sticky top-0 z-20 safe-top bg-surface-bright/85 backdrop-blur-xl border-b border-outline-variant/70 print:hidden">
+          <div className="flex items-center justify-between gap-2 px-4 pb-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-lg bg-primary-container/60 text-primary flex items-center justify-center shrink-0">
+                <BookOpen className="w-4 h-4" />
+              </span>
+              <span className="font-headline text-headline-sm font-bold tracking-tight text-on-surface truncate">
+                {currentNavLabel}
+              </span>
+            </div>
 
-          <div className="flex items-center gap-1.5">
-            {trimestresVisiveis.length > 0 && (
-              <select
-                aria-label="Selecionar trimestre ativo"
-                value={trimestreAtivo?.id ?? ''}
-                onChange={(e) => handleTrocarTrimestre(e.target.value)}
-                className="min-h-9 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant font-label text-label-md text-on-surface max-w-[155px]"
-              >
-                {trimestresVisiveis.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.nome}
-                    {t.finalizado ? ' (Fim)' : ''}
-                  </option>
-                ))}
-              </select>
-            )}
-            {perfil === 'secretaria' && (
-              <button
-                type="button"
-                onClick={() => onNavigate('financeiro')}
-                aria-label="Livraria e Finanças"
-                className={`min-h-9 min-w-9 rounded-lg border flex items-center justify-center ${
-                  route === 'financeiro'
-                    ? 'bg-primary-container border-primary text-primary'
-                    : 'border-outline-variant text-on-surface-variant'
-                }`}
-              >
-                <Calculator className="w-4 h-4" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => onNavigate('backup')}
-              aria-label="Equipe e Backup"
-              className={`min-h-9 min-w-9 rounded-lg border flex items-center justify-center ${
-                route === 'backup'
-                  ? 'bg-primary-container border-primary text-primary'
-                  : 'border-outline-variant text-on-surface-variant'
-              }`}
-            >
-              <ShieldCheck className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={handleToggleTema}
-              aria-label={temaEfetivo === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
-              className="min-h-9 min-w-9 rounded-lg border border-outline-variant text-on-surface-variant flex items-center justify-center"
-            >
-              {temaEfetivo === 'dark' ? (
-                <Sun className="w-4 h-4" />
-              ) : (
-                <Moon className="w-4 h-4" />
+            <div className="flex items-center gap-1.5 shrink-0">
+              {trimestresVisiveis.length > 0 && (
+                <div className="relative">
+                  <select
+                    aria-label="Selecionar trimestre ativo"
+                    value={trimestreAtivo?.id ?? ''}
+                    onChange={(e) => handleTrocarTrimestre(e.target.value)}
+                    className="appearance-none min-h-8 pl-3 pr-7 py-1 rounded-full bg-surface-container-low border border-outline-variant/80 font-label text-label-md text-on-surface max-w-[140px] tabular-nums"
+                  >
+                    {trimestresVisiveis.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.nome}
+                        {t.finalizado ? ' (Fim)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronsUpDown className="w-3.5 h-3.5 text-on-surface-variant pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+                </div>
               )}
-            </button>
-            {onSwitchProfile && (
               <button
                 type="button"
-                onClick={onSwitchProfile}
-                aria-label="Trocar perfil"
-                className="min-h-9 min-w-9 rounded-lg border border-outline-variant text-on-surface-variant flex items-center justify-center"
+                onClick={handleToggleTema}
+                aria-label={temaEfetivo === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
+                className="w-8 h-8 rounded-full border border-outline-variant/80 bg-surface-container-low text-on-surface-variant flex items-center justify-center active:scale-95 transition-transform"
               >
-                <ArrowLeftRight className="w-4 h-4" />
+                {temaEfetivo === 'dark' ? (
+                  <Sun className="w-3.5 h-3.5" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5" />
+                )}
               </button>
-            )}
+              {onSwitchProfile && (
+                <button
+                  type="button"
+                  onClick={onSwitchProfile}
+                  aria-label="Trocar perfil"
+                  className="w-8 h-8 rounded-full border border-outline-variant/80 bg-surface-container-low text-on-surface-variant flex items-center justify-center active:scale-95 transition-transform"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </header>
 
-        {/* Main Workspace (Centered max-w-4xl Reading Column) */}
-        <main className="flex-1 min-w-0 px-4 py-6 md:px-8 md:py-8 pb-24 md:pb-10">
-          <div className="max-w-4xl mx-auto flex flex-col gap-6">
+        {/* Main Workspace (Desktop max-w-6xl estilo Stitch) */}
+        <main className="flex-1 min-w-0 px-4 py-6 md:px-8 md:py-8 main-mobile-safe-pad md:pb-12">
+          <div className="max-w-6xl mx-auto flex flex-col gap-6">
             {/* Banner discreto de Nova Versão Disponível (GitHub Releases) */}
             {updateInfo && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary-container/60 border border-primary/40 px-4 py-3 print:hidden">
@@ -439,10 +460,10 @@ export function AppShell({
           </div>
         </main>
 
-        {/* Mobile Frosted Bottom Tab Bar */}
+        {/* Mobile Frosted Bottom Tab Bar (com Safe Area p/ gestos/botões Android) */}
         {mobileNavItems.length > 1 && (
           <nav
-            className="md:hidden fixed bottom-0 inset-x-0 z-20 bg-surface-bright/90 backdrop-blur-xl border-t border-outline-variant print:hidden"
+            className="md:hidden fixed bottom-0 inset-x-0 z-20 safe-bottom bg-surface-bright/92 backdrop-blur-xl border-t border-outline-variant print:hidden"
             aria-label="Navegação mobile"
           >
             <ul

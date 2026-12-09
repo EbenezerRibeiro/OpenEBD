@@ -1,6 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, History, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import {
+  AlertTriangle,
+  CheckCircle2,
+  History,
+  MessageCircle,
+  Minus,
+  Plus,
+  Search,
+  ShoppingBag,
+  X,
+} from 'lucide-react';
+import {
+  buildWhatsAppUrl,
   criarPedido,
   diasAteDataLimite,
   formatBRL,
@@ -9,11 +20,11 @@ import {
 } from '../domain/business.ts';
 import { getDependentes } from '../domain/attendance.ts';
 import type { FormaPagamento, Pedido, Pessoa } from '../domain/types.ts';
+import { openExternalUrl } from '../utils/platform.ts';
 import { useApp } from '../context/AppContext.tsx';
 import type { AppRoute } from '../components/AppShell.tsx';
 
-interface DraftItem {
-  catalogoId: string;
+interface SelecaoRevista {
   quantidade: number;
   pessoaId?: string;
   paraQuem: string;
@@ -28,40 +39,45 @@ export function NovoPedidoPage({
 }) {
   const { state, trimestreAtivo, updateState } = useApp();
 
+  const trimestresDisponiveis = useMemo(
+    () =>
+      state.trimestres
+        .filter(isNotDeleted)
+        .sort((a, b) => b.ano - a.ano || b.numero - a.numero),
+    [state.trimestres],
+  );
+
+  const [trimestreSelecionadoId, setTrimestreSelecionadoId] = useState<string>('');
+  const trimestreAlvo = useMemo(() => {
+    if (trimestreSelecionadoId) {
+      const enc = trimestresDisponiveis.find((t) => t.id === trimestreSelecionadoId);
+      if (enc) return enc;
+    }
+    return trimestreAtivo ?? trimestresDisponiveis[0];
+  }, [trimestreSelecionadoId, trimestresDisponiveis, trimestreAtivo]);
+
   const catalogoTrimestre = useMemo(
     () =>
-      trimestreAtivo
-        ? state.catalogo.filter((c) => c.trimestreId === trimestreAtivo.id && isCatalogoAtivo(c))
+      trimestreAlvo
+        ? state.catalogo.filter((c) => c.trimestreId === trimestreAlvo.id && isCatalogoAtivo(c))
         : [],
-    [state.catalogo, trimestreAtivo],
+    [state.catalogo, trimestreAlvo],
   );
 
-  const [responsavelId, setResponsavelId] = useState<string | undefined>(undefined);
-  const [responsavelNome, setResponsavelNome] = useState('');
-  const [responsavelWhatsapp, setResponsavelWhatsapp] = useState('');
-  const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>('PIX');
-  const [jaPago, setJaPago] = useState(false);
-  const [observacao, setObservacao] = useState('');
-  const [itensDraft, setItensDraft] = useState<DraftItem[]>(() =>
-    catalogoTrimestre[0]
-      ? [{ catalogoId: catalogoTrimestre[0].id, quantidade: 1, paraQuem: '' }]
-      : [],
-  );
-  const [erro, setErro] = useState('');
-  const [avisoHistorico, setAvisoHistorico] = useState('');
+  const catalogoAgrupado = useMemo(() => {
+    const mapa = new Map<string, typeof catalogoTrimestre>();
+    for (const cat of catalogoTrimestre) {
+      const lista = mapa.get(cat.classe) ?? [];
+      lista.push(cat);
+      mapa.set(cat.classe, lista);
+    }
+    return Array.from(mapa.entries());
+  }, [catalogoTrimestre]);
 
   const pessoasAtivas = useMemo(
-    () => state.pessoas.filter((p) => isNotDeleted(p) && p.ativo),
+    () => state.pessoas.filter((p) => isNotDeleted(p) && p.ativo).sort((a, b) => a.nome.localeCompare(b.nome)),
     [state.pessoas],
   );
-
-  const pessoasPorNome = useMemo(() => {
-    const mapa = new Map<string, Pessoa>();
-    for (const p of pessoasAtivas) {
-      mapa.set(p.nome.trim().toLowerCase(), p);
-    }
-    return mapa;
-  }, [pessoasAtivas]);
 
   const responsaveisConhecidos = useMemo(() => {
     const mapa = new Map<string, Pedido>();
@@ -70,108 +86,29 @@ export function NovoPedidoPage({
       .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
     for (const p of ordenados) {
       const chave = p.responsavelNome.trim().toLowerCase();
-      if (chave && !mapa.has(chave)) {
-        mapa.set(chave, p);
-      }
+      if (chave && !mapa.has(chave)) mapa.set(chave, p);
     }
     return mapa;
   }, [state.pedidos]);
 
-  const preencherPorPessoa = (pessoa: Pessoa) => {
-    setResponsavelId(pessoa.id);
-    setResponsavelNome(pessoa.nome);
-    if (pessoa.whatsapp) setResponsavelWhatsapp(pessoa.whatsapp);
+  const [responsavelId, setResponsavelId] = useState<string | undefined>(undefined);
+  const [responsavelNome, setResponsavelNome] = useState('');
+  const [responsavelWhatsapp, setResponsavelWhatsapp] = useState('');
+  const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>('PIX');
+  const [observacao, setObservacao] = useState('');
+  const [selecoes, setSelecoes] = useState<Record<string, SelecaoRevista>>({});
+  const [revistaSelect, setRevistaSelect] = useState('');
+  const [erro, setErro] = useState('');
+  const [avisoHistorico, setAvisoHistorico] = useState('');
+  const [pedidoSalvo, setPedidoSalvo] = useState<Pedido | null>(null);
 
-    // 1. Se houver pedido anterior, prioriza ele
-    const anterior = responsaveisConhecidos.get(pessoa.nome.trim().toLowerCase());
-    if (anterior) {
-      setFormaPagamento(anterior.formaPagamento);
-      const itensMapeados: DraftItem[] = [];
-      for (const itemAnt of anterior.itens) {
-        const catAtual = catalogoTrimestre.find(
-          (c) =>
-            c.classe.toLowerCase() === itemAnt.classe.toLowerCase() &&
-            c.edicao.toLowerCase() === itemAnt.edicao.toLowerCase(),
-        );
-        if (catAtual) {
-          itensMapeados.push({
-            catalogoId: catAtual.id,
-            quantidade: itemAnt.quantidade,
-            pessoaId: itemAnt.pessoaId,
-            paraQuem: itemAnt.paraQuem ?? '',
-          });
-        }
-      }
-      if (itensMapeados.length > 0) {
-        setItensDraft(itensMapeados);
-        setAvisoHistorico(
-          `Revistas preenchidas com base no último pedido de ${anterior.responsavelNome}.`,
-        );
-        return;
-      }
-    }
-
-    // 2. Caso contrário, sugere automaticamente revistas pela classe da pessoa + dependentes
-    const familia = [pessoa, ...getDependentes(pessoasAtivas, pessoa.id)];
-    const itensSugeridos: DraftItem[] = [];
-    for (const membro of familia) {
-      const clsNome = state.classes.find((c) => c.id === membro.classeId)?.nome ?? '';
-      const edicaoAlvo = membro.papel === 'professor' ? 'Mestre' : 'Aluno';
-      const cat =
-        catalogoTrimestre.find(
-          (c) =>
-            c.classe.toLowerCase() === clsNome.toLowerCase() &&
-            c.edicao.toLowerCase() === edicaoAlvo.toLowerCase(),
-        ) ??
-        catalogoTrimestre.find((c) => c.classe.toLowerCase() === clsNome.toLowerCase());
-      if (cat) {
-        itensSugeridos.push({
-          catalogoId: cat.id,
-          quantidade: 1,
-          pessoaId: membro.id,
-          paraQuem: membro.nome,
-        });
-      }
-    }
-    if (itensSugeridos.length > 0) {
-      setItensDraft(itensSugeridos);
-      setAvisoHistorico(
-        `Sugestão automática pelas classes de ${pessoa.nome}${familia.length > 1 ? ` + ${familia.length - 1} dependente(s)` : ''}.`,
-      );
-    }
-  };
-
-  useEffect(() => {
-    if (preselectedResponsavelId) {
-      const pessoa = pessoasAtivas.find((p) => p.id === preselectedResponsavelId);
-      if (pessoa) {
-        preencherPorPessoa(pessoa);
-      }
-    }
-  }, [preselectedResponsavelId]);
-
-  const handleNomeChange = (valor: string) => {
-    setResponsavelNome(valor);
-    const chave = valor.trim().toLowerCase();
-    const pessoaCad = pessoasPorNome.get(chave);
-    if (pessoaCad) {
-      preencherPorPessoa(pessoaCad);
-      return;
-    }
-    setResponsavelId(undefined);
-
-    const anterior = responsaveisConhecidos.get(chave);
-    if (!anterior) {
-      setAvisoHistorico('');
-      return;
-    }
-
-    if (anterior.responsavelWhatsapp) {
-      setResponsavelWhatsapp(anterior.responsavelWhatsapp);
-    }
+  const aplicarPedidoAnterior = (anterior: Pedido, pessoa?: Pessoa) => {
+    setResponsavelId(pessoa?.id ?? anterior.responsavelId);
+    setResponsavelNome(pessoa?.nome ?? anterior.responsavelNome);
+    setResponsavelWhatsapp(pessoa?.whatsapp || anterior.responsavelWhatsapp || '');
     setFormaPagamento(anterior.formaPagamento);
 
-    const itensMapeados: DraftItem[] = [];
+    const mapa: Record<string, SelecaoRevista> = {};
     for (const itemAnt of anterior.itens) {
       const catAtual = catalogoTrimestre.find(
         (c) =>
@@ -179,341 +116,465 @@ export function NovoPedidoPage({
           c.edicao.toLowerCase() === itemAnt.edicao.toLowerCase(),
       );
       if (catAtual) {
-        itensMapeados.push({
-          catalogoId: catAtual.id,
-          quantidade: itemAnt.quantidade,
-          pessoaId: itemAnt.pessoaId,
-          paraQuem: itemAnt.paraQuem ?? '',
-        });
+        const atual = mapa[catAtual.id];
+        mapa[catAtual.id] = {
+          quantidade: (atual?.quantidade ?? 0) + itemAnt.quantidade,
+          pessoaId: itemAnt.pessoaId ?? pessoa?.id,
+          paraQuem: atual?.paraQuem || itemAnt.paraQuem || '',
+        };
       }
     }
+    setSelecoes(mapa);
+    setAvisoHistorico(`Preenchido com base no último pedido de ${anterior.responsavelNome}.`);
+  };
 
-    if (itensMapeados.length > 0) {
-      setItensDraft(itensMapeados);
-      setAvisoHistorico(
-        `Revistas preenchidas com base no último pedido de ${anterior.responsavelNome}.`,
-      );
-    } else {
-      setAvisoHistorico('');
+  const preencherPorPessoa = (pessoa: Pessoa) => {
+    const anterior = responsaveisConhecidos.get(pessoa.nome.trim().toLowerCase());
+    if (anterior) {
+      aplicarPedidoAnterior(anterior, pessoa);
+      return;
+    }
+
+    setResponsavelId(pessoa.id);
+    setResponsavelNome(pessoa.nome);
+    if (pessoa.whatsapp) setResponsavelWhatsapp(pessoa.whatsapp);
+
+    const familia = [pessoa, ...getDependentes(pessoasAtivas, pessoa.id)];
+    const mapa: Record<string, SelecaoRevista> = {};
+    for (const membro of familia) {
+      const turmaEfetivaId =
+        membro.papel === 'professor' && membro.classeLecionaId
+          ? membro.classeLecionaId
+          : membro.classeId;
+      const clsNome = state.classes.find((c) => c.id === turmaEfetivaId)?.nome ?? '';
+      const edicaoAlvo = membro.papel === 'professor' ? 'Mestre' : 'Aluno';
+      const cat =
+        catalogoTrimestre.find(
+          (c) =>
+            c.classe.toLowerCase() === clsNome.toLowerCase() &&
+            c.edicao.toLowerCase() === edicaoAlvo.toLowerCase(),
+        ) ?? catalogoTrimestre.find((c) => c.classe.toLowerCase() === clsNome.toLowerCase());
+      if (cat) {
+        const atual = mapa[cat.id];
+        mapa[cat.id] = {
+          quantidade: (atual?.quantidade ?? 0) + 1,
+          pessoaId: membro.id,
+          paraQuem: atual?.paraQuem ? `${atual.paraQuem}, ${membro.nome}` : membro.nome,
+        };
+      }
+    }
+    setSelecoes(mapa);
+    if (Object.keys(mapa).length > 0) {
+      setAvisoHistorico(`Sugestão automática para ${pessoa.nome}.`);
     }
   };
 
-  if (!trimestreAtivo) {
+  useEffect(() => {
+    if (!preselectedResponsavelId) return;
+    const p = pessoasAtivas.find((x) => x.id === preselectedResponsavelId);
+    if (p) preencherPorPessoa(p);
+  }, [preselectedResponsavelId]);
+
+  const alterarQtd = (catId: string, delta: number) => {
+    setSelecoes((prev) => {
+      const atual = prev[catId] ?? { quantidade: 0, paraQuem: '' };
+      const prox = Math.max(0, Math.min(50, atual.quantidade + delta));
+      if (prox === 0) {
+        const copia = { ...prev };
+        delete copia[catId];
+        return copia;
+      }
+      return { ...prev, [catId]: { ...atual, quantidade: prox } };
+    });
+  };
+
+  const alterarParaQuem = (catId: string, paraQuem: string) => {
+    setSelecoes((prev) => {
+      const atual = prev[catId];
+      if (!atual) return prev;
+      return { ...prev, [catId]: { ...atual, paraQuem } };
+    });
+  };
+
+  const itensSelecionados = useMemo(() => {
+    return catalogoTrimestre
+      .map((cat) => {
+        const sel = selecoes[cat.id];
+        if (!sel || sel.quantidade <= 0) return null;
+        return { cat, ...sel };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+  }, [catalogoTrimestre, selecoes]);
+
+  const totalRevistas = itensSelecionados.reduce((acc, i) => acc + i.quantidade, 0);
+  const totalValor = itensSelecionados.reduce((acc, i) => acc + i.quantidade * i.cat.precoVenda, 0);
+
+  const pedidoAnteriorDoNome = useMemo(() => {
+    const norm = responsavelNome.trim().toLowerCase();
+    return norm ? responsaveisConhecidos.get(norm) : undefined;
+  }, [responsavelNome, responsaveisConhecidos]);
+
+  if (!trimestreAlvo) {
     return (
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg text-center">
-        <p className="font-body text-body-md text-on-surface-variant mb-gutter-md">
-          Crie ou ative um trimestre antes de lançar pedidos.
+      <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant p-8 text-center space-y-3 max-w-xl mx-auto">
+        <p className="font-body text-body-md text-on-surface-variant">
+          Nenhum trimestre configurado ainda.
         </p>
         <button
           type="button"
           onClick={() => onNavigate('configuracao')}
-          className="min-h-11 px-gutter-lg rounded bg-primary text-on-primary font-label text-label-lg"
+          className="min-h-10 px-5 rounded-xl bg-primary text-on-primary font-label text-label-md"
         >
-          Ir para Trimestres & Catálogo
+          Ir para Catálogo & Ajustes
         </button>
       </div>
     );
   }
 
-  if (catalogoTrimestre.length === 0) {
-    return (
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg text-center">
-        <p className="font-body text-body-md text-on-surface-variant mb-gutter-md">
-          O trimestre <strong>{trimestreAtivo.nome}</strong> ainda não possui revistas no catálogo.
-        </p>
-        <button
-          type="button"
-          onClick={() => onNavigate('configuracao')}
-          className="min-h-11 px-gutter-lg rounded bg-primary text-on-primary font-label text-label-lg"
-        >
-          Cadastrar Catálogo
-        </button>
-      </div>
-    );
-  }
+  const diasRestantes = diasAteDataLimite(trimestreAlvo.dataLimitePedido);
+  const pedidoTardio = diasRestantes !== null && diasRestantes < 0;
 
-  const diasRestantes = diasAteDataLimite(trimestreAtivo.dataLimitePedido);
-  const pedidoSeraTardio = diasRestantes !== null && diasRestantes < 0;
-
-  const adicionarLinha = () => {
-    const firstId = catalogoTrimestre[0]?.id ?? '';
-    setItensDraft((prev) => [...prev, { catalogoId: firstId, quantidade: 1, paraQuem: '' }]);
-  };
-
-  const removerLinha = (idx: number) => {
-    setItensDraft((prev) => prev.filter((_, i) => i !== idx));
-  };
-
-  const atualizarLinha = (idx: number, patch: Partial<DraftItem>) => {
-    setItensDraft((prev) => prev.map((item, i) => (i === idx ? { ...item, ...patch } : item)));
-  };
-
-  const totalCarrinho = itensDraft.reduce((acc, d) => {
-    const cat = catalogoTrimestre.find((c) => c.id === d.catalogoId);
-    return acc + (cat ? cat.precoVenda * d.quantidade : 0);
-  }, 0);
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSalvar = async (e: React.FormEvent) => {
     e.preventDefault();
     setErro('');
-
     if (!responsavelNome.trim()) {
-      setErro('Informe o nome do responsável.');
+      setErro('Informe o nome do responsável pelo pedido.');
+      return;
+    }
+    if (itensSelecionados.length === 0) {
+      setErro('Selecione pelo menos 1 revista.');
       return;
     }
 
-    const itensValidos = itensDraft
-      .map((d) => ({
-        catalogo: catalogoTrimestre.find((c) => c.id === d.catalogoId)!,
-        quantidade: Number(d.quantidade) || 0,
-        pessoaId: d.pessoaId,
-        paraQuem: d.paraQuem,
-      }))
-      .filter((i) => i.catalogo && i.quantidade > 0);
-
-    if (itensValidos.length === 0) {
-      setErro('Adicione pelo menos uma revista ao pedido.');
-      return;
-    }
-
-    const pedido = criarPedido({
-      trimestre: trimestreAtivo,
+    const novo = criarPedido({
+      trimestre: trimestreAlvo,
       responsavelId,
-      responsavelNome,
+      responsavelNome: responsavelNome.trim(),
       responsavelWhatsapp,
       formaPagamento,
-      statusPagamento:
-        formaPagamento === 'Subsidiado' ? 'Subsidiado' : jaPago ? 'Pago' : 'Pendente',
-      itens: itensValidos,
+      statusPagamento: formaPagamento === 'Subsidiado' ? 'Subsidiado' : 'Pendente',
       observacao,
+      itens: itensSelecionados.map((i) => ({
+        catalogo: i.cat,
+        quantidade: i.quantidade,
+        pessoaId: i.pessoaId,
+        paraQuem: i.paraQuem || undefined,
+      })),
     });
 
     await updateState((prev) => ({
       ...prev,
-      pedidos: [pedido, ...prev.pedidos],
+      pedidos: [novo, ...prev.pedidos],
     }));
-
-    onNavigate('dashboard');
+    setPedidoSalvo(novo);
   };
 
+  const enviarSalvoNoWhatsApp = () => {
+    if (!pedidoSalvo) return;
+    const linhas = [
+      `*Pedido de Revistas EBD — ${state.igreja.nome}*`,
+      `Trimestre: ${trimestreAlvo.nome}`,
+      `Responsável: *${pedidoSalvo.responsavelNome}*`,
+      `Pagamento: ${pedidoSalvo.formaPagamento}`,
+      '',
+      ...pedidoSalvo.itens.map(
+        (i) =>
+          `• ${i.quantidade}x ${i.classe} (${i.edicao})${i.paraQuem ? ` — ${i.paraQuem}` : ''} — ${formatBRL(i.precoVendaUnitario * i.quantidade)}`,
+      ),
+      '',
+      `Total: *${formatBRL(totalValor)}*`,
+    ];
+    const destino = state.igreja.whatsappSecretaria || pedidoSalvo.responsavelWhatsapp;
+    void openExternalUrl(buildWhatsAppUrl(destino, linhas.join('\n')));
+  };
+
+  if (pedidoSalvo) {
+    return (
+      <div className="max-w-lg mx-auto rounded-2xl bg-surface-container-lowest border border-outline-variant p-6 sm:p-8 text-center space-y-4">
+        <div className="w-14 h-14 rounded-2xl bg-success-container text-on-success-container flex items-center justify-center mx-auto">
+          <CheckCircle2 className="w-7 h-7" />
+        </div>
+        <div className="space-y-1">
+          <h1 className="font-headline text-headline-md text-on-surface">
+            Pedido registrado com sucesso!
+          </h1>
+          <p className="font-body text-body-md text-on-surface-variant">
+            {pedidoSalvo.responsavelNome} · {trimestreAlvo.nome} ·{' '}
+            <strong className="text-on-surface tabular-nums">{formatBRL(totalValor)}</strong>
+          </p>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2.5 pt-2 justify-center">
+          {(state.igreja.whatsappSecretaria || pedidoSalvo.responsavelWhatsapp) && (
+            <button
+              type="button"
+              onClick={enviarSalvoNoWhatsApp}
+              className="min-h-11 px-5 rounded-xl bg-success text-white font-label text-label-lg inline-flex items-center justify-center gap-2"
+            >
+              <MessageCircle className="w-4 h-4" /> Enviar resumo no WhatsApp
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setPedidoSalvo(null);
+              setResponsavelNome('');
+              setResponsavelWhatsapp('');
+              setResponsavelId(undefined);
+              setSelecoes({});
+              setObservacao('');
+              setAvisoHistorico('');
+            }}
+            className="min-h-11 px-5 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-md"
+          >
+            Fazer outro pedido
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-      <header>
-        <h1 className="font-display text-display-md-mobile md:text-display-lg text-on-surface">
-          Novo Pedido
-        </h1>
+    <div className="max-w-2xl mx-auto flex flex-col gap-5">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="w-10 h-10 rounded-xl bg-primary-container/60 text-primary flex items-center justify-center shrink-0">
+            <ShoppingBag className="w-5 h-5" />
+          </span>
+          <div>
+            <h1 className="font-display text-display-md-mobile md:text-headline-lg text-on-surface">
+              Pedir Revistas
+            </h1>
+            <p className="font-body text-body-sm text-on-surface-variant">
+              {state.igreja.nome} · {trimestreAlvo.nome}
+            </p>
+          </div>
+        </div>
+
+        {trimestresDisponiveis.length > 1 && (
+          <select
+            aria-label="Escolher trimestre"
+            value={trimestreAlvo.id}
+            onChange={(e) => {
+              setTrimestreSelecionadoId(e.target.value);
+              setSelecoes({});
+              setAvisoHistorico('');
+            }}
+            className="min-h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest font-label text-label-md text-on-surface"
+          >
+            {trimestresDisponiveis.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.nome}
+                {t.ativo ? ' (Em aula)' : ''}
+              </option>
+            ))}
+          </select>
+        )}
       </header>
 
-      {pedidoSeraTardio && (
-        <div className="p-gutter-md rounded-md bg-warning-container text-on-warning-container border border-warning flex items-center gap-gutter-sm font-label text-label-md">
-          <AlertTriangle className="w-5 h-5 shrink-0" />
-          <span>
-            O prazo de pedidos já encerrou. Este lançamento será marcado automaticamente como <strong>Pedido Tardio / Reserva</strong>.
-          </span>
+      {pedidoTardio && (
+        <div className="rounded-xl bg-warning-container/45 border border-warning/30 px-4 py-3 flex items-center gap-2.5 text-on-warning-container">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <p className="font-body text-body-sm">
+            Prazo regular encerrado — o pedido será marcado como <strong>tardio</strong> para a secretaria.
+          </p>
         </div>
       )}
 
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4">
-        <h2 className="font-headline text-headline-md text-on-surface">
-          1. Responsável pelo Pedido (Família)
-        </h2>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-          <div>
-            <label className="block font-label text-label-md text-on-surface-variant mb-1">
-              Nome do Responsável *
-            </label>
-            <input
-              type="text"
-              required
-              list="responsaveis-conhecidos"
-              value={responsavelNome}
-              onChange={(e) => handleNomeChange(e.target.value)}
-              placeholder="Ex.: Marcos & Ana Oliveira"
-              className="w-full min-h-11 px-gutter-md rounded border border-outline-variant bg-surface-container-lowest font-body text-body-md focus:border-primary focus:outline-none"
-            />
-            <datalist id="responsaveis-conhecidos">
-              {Array.from(
-                new Set([
-                  ...pessoasAtivas.filter((p) => !p.responsavelFinanceiroId).map((p) => p.nome),
-                  ...Array.from(responsaveisConhecidos.values()).map((p) => p.responsavelNome),
-                ]),
-              ).map((nomeItem) => (
-                <option key={nomeItem} value={nomeItem} />
-              ))}
-            </datalist>
-          </div>
-
-          <div>
-            <label className="block font-label text-label-md text-on-surface-variant mb-1">
-              WhatsApp (com DDD)
-            </label>
-            <input
-              type="tel"
-              value={responsavelWhatsapp}
-              onChange={(e) => setResponsavelWhatsapp(e.target.value)}
-              placeholder="(11) 99999-0000"
-              className="w-full min-h-11 px-gutter-md rounded border border-outline-variant bg-surface-container-lowest font-body text-body-md focus:border-primary focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-end">
-          <div>
-            <label className="block font-label text-label-md text-on-surface-variant mb-1">
-              Forma de Pagamento
-            </label>
-            <select
-              value={formaPagamento}
-              onChange={(e) => setFormaPagamento(e.target.value as FormaPagamento)}
-              className="w-full min-h-11 px-gutter-md rounded border border-outline-variant bg-surface-container-lowest font-body text-body-md focus:border-primary focus:outline-none"
-            >
-              <option value="PIX">PIX</option>
-              <option value="Dinheiro">Dinheiro</option>
-              <option value="Subsidiado">Subsidiado / Doação da Igreja</option>
-            </select>
-          </div>
-
-          {formaPagamento !== 'Subsidiado' && (
-            <label className="min-h-11 px-gutter-md rounded border border-outline-variant bg-surface-container-low flex items-center gap-gutter-sm cursor-pointer">
-              <input
-                type="checkbox"
-                checked={jaPago}
-                onChange={(e) => setJaPago(e.target.checked)}
-                className="w-5 h-5 accent-success"
-              />
-              <span className="font-label text-label-md text-on-surface">
-                Já foi pago no ato do pedido
-              </span>
-            </label>
-          )}
-        </div>
-      </section>
-
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-headline text-headline-md text-on-surface">
-            2. Revistas do Carrinho
-          </h2>
-          <button
-            type="button"
-            onClick={adicionarLinha}
-            className="min-h-10 px-gutter-md rounded border border-primary text-primary font-label text-label-md inline-flex items-center gap-1 hover:bg-primary-container/40"
-          >
-            <Plus className="w-4 h-4" /> Adicionar Revista
-          </button>
-        </div>
-
-        {avisoHistorico && (
-          <div className="p-gutter-sm px-gutter-md rounded bg-primary-container/40 text-on-primary-container font-label text-label-md flex items-center gap-gutter-xs">
-            <History className="w-4 h-4 shrink-0" />
-            <span>{avisoHistorico}</span>
-          </div>
-        )}
-
-        <div className="flex flex-col gap-gutter-sm">
-          {itensDraft.map((item, idx) => (
-            <div
-              key={idx}
-              className="p-gutter-md rounded border border-outline-variant bg-surface-container-low grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-end"
-            >
-              <div className="md:col-span-5">
-                <label className="block font-label text-label-sm text-on-surface-variant mb-1">
-                  Revista / Classe
-                </label>
-                <select
-                  value={item.catalogoId}
-                  onChange={(e) => atualizarLinha(idx, { catalogoId: e.target.value })}
-                  className="w-full min-h-11 px-gutter-sm rounded border border-outline-variant bg-surface-container-lowest font-body text-body-md"
-                >
-                  {catalogoTrimestre.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.classe} ({c.edicao}) — {formatBRL(c.precoVenda)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="block font-label text-label-sm text-on-surface-variant mb-1">
-                  Qtd
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  value={item.quantidade}
-                  onChange={(e) =>
-                    atualizarLinha(idx, { quantidade: Math.max(1, Number(e.target.value)) })
-                  }
-                  className="w-full min-h-11 px-gutter-sm rounded border border-outline-variant bg-surface-container-lowest font-mono text-mono-md tabular-nums"
-                />
-              </div>
-
-              <div className="md:col-span-4">
-                <label className="block font-label text-label-sm text-on-surface-variant mb-1">
-                  Para quem é? (opcional)
-                </label>
-                <input
-                  type="text"
-                  value={item.paraQuem}
-                  onChange={(e) => atualizarLinha(idx, { paraQuem: e.target.value })}
-                  placeholder="Ex.: Esposa, Filho..."
-                  className="w-full min-h-11 px-gutter-sm rounded border border-outline-variant bg-surface-container-lowest font-body text-body-md"
-                />
-              </div>
-
-              <div className="md:col-span-1 flex justify-end">
-                {itensDraft.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removerLinha(idx)}
-                    aria-label="Remover item"
-                    className="min-h-11 min-w-11 rounded flex items-center justify-center text-error hover:bg-error-container"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div>
-          <label className="block font-label text-label-md text-on-surface-variant mb-1">
-            Observação (opcional)
-          </label>
-          <input
-            type="text"
-            value={observacao}
-            onChange={(e) => setObservacao(e.target.value)}
-            placeholder="Ex.: Entregar junto com a classe de Adultos"
-            className="w-full min-h-11 px-gutter-md rounded border border-outline-variant bg-surface-container-lowest font-body text-body-md"
-          />
-        </div>
-      </section>
-
       {erro && (
-        <div className="p-gutter-md rounded bg-error-container text-on-error-container font-label text-label-md">
+        <div className="rounded-xl bg-error-container text-on-error-container px-4 py-3 font-label text-label-md">
           {erro}
         </div>
       )}
 
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div>
-          <span className="font-label text-label-md text-on-surface-variant">Total do Pedido</span>
-          <p className="font-headline text-headline-lg text-primary tabular-nums">
-            {formatBRL(totalCarrinho)}
-          </p>
-        </div>
+      <form onSubmit={(e) => void handleSalvar(e)} className="space-y-4">
+        {/* 1. Responsável */}
+        <section className="rounded-2xl bg-surface-container-lowest border border-outline-variant p-5 space-y-3">
+          <h2 className="font-title text-title-md text-on-surface">Seus Dados</h2>
+          <div className="relative">
+            <Search className="w-4 h-4 text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              required
+              value={responsavelNome}
+              onChange={(e) => {
+                setResponsavelNome(e.target.value);
+                setResponsavelId(undefined);
+              }}
+              placeholder="Seu nome completo *"
+              className="w-full min-h-11 pl-9 pr-3 rounded-xl border border-outline-variant bg-surface-container-lowest font-body text-body-md text-on-surface"
+            />
+          </div>
+          <input
+            type="tel"
+            value={responsavelWhatsapp}
+            onChange={(e) => setResponsavelWhatsapp(e.target.value)}
+            placeholder="WhatsApp com DDD (opcional)"
+            className="w-full min-h-11 px-3.5 rounded-xl border border-outline-variant bg-surface-container-lowest font-body text-body-md text-on-surface"
+          />
 
-        <button
-          type="submit"
-          className="w-full sm:w-auto min-h-12 px-7 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 hover:bg-on-primary-container transition-colors"
-        >
-          <ShoppingCart className="w-5 h-5" />
-          Salvar pedido
-        </button>
-      </div>
-    </form>
+          {pedidoAnteriorDoNome && totalRevistas === 0 && catalogoTrimestre.length > 0 && (
+            <button
+              type="button"
+              onClick={() => aplicarPedidoAnterior(pedidoAnteriorDoNome)}
+              className="w-full px-3.5 py-2 rounded-xl border border-primary/30 bg-primary-container/25 text-primary font-label text-label-sm inline-flex items-center justify-center gap-1.5"
+            >
+              <History className="w-4 h-4" />
+              Puxar último pedido de {pedidoAnteriorDoNome.responsavelNome}
+            </button>
+          )}
+
+          {avisoHistorico && (
+            <p className="font-body text-label-sm text-primary inline-flex items-center gap-1.5">
+              <History className="w-3.5 h-3.5" /> {avisoHistorico}
+            </p>
+          )}
+        </section>
+
+        {/* 2. Revistas */}
+        <section className="rounded-2xl bg-surface-container-lowest border border-outline-variant p-5 space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-title text-title-md text-on-surface">Revistas do Pedido</h2>
+            <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
+              {totalRevistas} selecionada(s)
+            </span>
+          </div>
+
+          <select
+            aria-label="Selecionar revista"
+            value={revistaSelect}
+            onChange={(e) => {
+              if (!e.target.value) return;
+              alterarQtd(e.target.value, 1);
+              setRevistaSelect('');
+            }}
+            className="w-full min-h-11 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest font-body text-body-md text-on-surface"
+          >
+            <option value="">+ Selecionar revista para adicionar...</option>
+            {catalogoAgrupado.map(([clsNome, lista]) => (
+              <optgroup key={clsNome} label={clsNome}>
+                {lista.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.classe} ({cat.edicao}) — {formatBRL(cat.precoVenda)}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+
+          {itensSelecionados.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-outline-variant bg-surface-container-low/40 p-4 text-center font-body text-body-sm text-on-surface-variant">
+              Escolha acima as revistas para você ou sua família.
+            </p>
+          ) : (
+            <div className="rounded-xl border border-outline-variant divide-y divide-outline-variant overflow-hidden">
+              {itensSelecionados.map(({ cat, quantidade, paraQuem }) => (
+                <div key={cat.id} className="p-3.5 bg-primary-container/10 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-title text-body-md text-on-surface truncate">
+                        {cat.classe}{' '}
+                        <span className="font-body text-body-sm text-on-surface-variant">
+                          ({cat.edicao})
+                        </span>
+                      </p>
+                      <p className="font-body text-label-sm text-on-surface-variant tabular-nums">
+                        {formatBRL(cat.precoVenda)} cada ·{' '}
+                        <strong className="text-on-surface">
+                          {formatBRL(cat.precoVenda * quantidade)}
+                        </strong>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <div className="inline-flex items-center rounded-lg border border-outline-variant bg-surface-container-lowest p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => alterarQtd(cat.id, -1)}
+                          className="w-8 h-8 rounded-md flex items-center justify-center"
+                          aria-label="Diminuir"
+                        >
+                          <Minus className="w-4 h-4" />
+                        </button>
+                        <span className="w-7 text-center font-title text-title-md tabular-nums">
+                          {quantidade}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => alterarQtd(cat.id, 1)}
+                          className="w-8 h-8 rounded-md flex items-center justify-center text-primary"
+                          aria-label="Aumentar"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => alterarQtd(cat.id, -quantidade)}
+                        aria-label="Remover"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-error"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    value={paraQuem}
+                    onChange={(e) => alterarParaQuem(cat.id, e.target.value)}
+                    placeholder="Para quem? (opcional)"
+                    className="w-full min-h-9 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest font-body text-body-sm text-on-surface"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* 3. Pagamento + Confirmar */}
+        <section className="rounded-2xl bg-surface-container-lowest border border-outline-variant p-5 space-y-3.5">
+          <div className="grid grid-cols-2 gap-2">
+            {(['PIX', 'Dinheiro'] as const).map((fp) => (
+              <button
+                key={fp}
+                type="button"
+                onClick={() => setFormaPagamento(fp)}
+                className={`min-h-10 rounded-xl border font-label text-label-md transition-all ${
+                  formaPagamento === fp
+                    ? 'bg-primary-container/40 border-primary text-primary font-semibold'
+                    : 'bg-surface-container-low border-outline-variant text-on-surface-variant'
+                }`}
+              >
+                {fp}
+              </button>
+            ))}
+          </div>
+
+          <input
+            type="text"
+            value={observacao}
+            onChange={(e) => setObservacao(e.target.value)}
+            placeholder="Observação (opcional)"
+            className="w-full min-h-10 px-3.5 rounded-xl border border-outline-variant bg-surface-container-lowest font-body text-body-sm text-on-surface"
+          />
+
+          <div className="pt-2 border-t border-outline-variant flex items-center justify-between gap-3">
+            <div>
+              <p className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                {totalRevistas} {totalRevistas === 1 ? 'revista' : 'revistas'}
+              </p>
+              <p className="font-headline text-headline-sm text-on-surface tabular-nums">
+                {formatBRL(totalValor)}
+              </p>
+            </div>
+            <button
+              type="submit"
+              disabled={!responsavelNome.trim() || totalRevistas === 0}
+              className="min-h-11 px-6 rounded-xl bg-primary text-on-primary font-label text-label-lg hover:opacity-95 active:scale-95 transition-all disabled:opacity-45"
+            >
+              Confirmar Pedido
+            </button>
+          </div>
+        </section>
+      </form>
+    </div>
   );
 }
