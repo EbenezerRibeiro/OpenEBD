@@ -89,7 +89,7 @@ const MIGRATIONS_TURSO: ReadonlyArray<string> = [
  * Garante que a tabela de versão e as tabelas de sincronização existam no banco Turso do usuário.
  */
 export async function garantirSchemaTurso(url: string, authToken: string): Promise<void> {
-  await executarPipelineTurso(url, authToken, [
+  const initRes = await executarPipelineTurso(url, authToken, [
     {
       sql: `CREATE TABLE IF NOT EXISTS _schema_version (
         version INTEGER PRIMARY KEY
@@ -98,11 +98,7 @@ export async function garantirSchemaTurso(url: string, authToken: string): Promi
     { sql: 'SELECT MAX(version) AS v FROM _schema_version;' },
   ]);
 
-  const check = await executarPipelineTurso(url, authToken, [
-    { sql: 'SELECT MAX(version) AS v FROM _schema_version;' },
-  ]);
-
-  const rawVal = check.results?.[0]?.response?.result?.rows?.[0]?.[0]?.value;
+  const rawVal = initRes.results?.[1]?.response?.result?.rows?.[0]?.[0]?.value;
   const versaoAtual = Number(rawVal ?? 0) || 0;
 
   if (versaoAtual >= MIGRATIONS_TURSO.length) return;
@@ -164,9 +160,13 @@ export async function sincronizarComTurso(
     if (remotePayload && typeof remotePayload === 'string') {
       tinhaRemoto = true;
       const merged = importarEMesclarPacote(stateAtual, remotePayload);
-      if (merged.success) {
-        estadoFinal = merged.state;
+      if (!merged.success) {
+        return {
+          success: false,
+          error: `Os dados na nuvem Turso não puderam ser lidos (${merged.error}). Sincronização cancelada para proteger os dados remotos.`,
+        };
       }
+      estadoFinal = merged.state;
     }
 
     const syncedAt = new Date().toISOString();

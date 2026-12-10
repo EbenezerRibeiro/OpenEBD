@@ -27,6 +27,7 @@ import { useApp } from '../context/AppContext.tsx';
 import { OrderDrawer } from '../components/OrderDrawer.tsx';
 import { NovoPedidoModal } from '../components/NovoPedidoModal.tsx';
 import type { AppRoute } from '../components/AppShell.tsx';
+import { useSwipeToClose } from '../utils/useSwipeToClose.ts';
 
 type FiltroRapido = 'todos' | 'pendentes' | 'parciais' | 'pagos' | 'nao-entregues' | 'entregues' | 'tardios' | 'cancelados';
 
@@ -61,6 +62,9 @@ export function DashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) => voi
   const [modalLoteAberto, setModalLoteAberto] = useState(false);
   const [chavesSelecionadas, setChavesSelecionadas] = useState<Record<string, boolean>>({});
   const [trimestrePedidosId, setTrimestrePedidosId] = useState<string>('');
+
+  const filtroSwipe = useSwipeToClose(() => setFiltroSheetAberto(false));
+  const loteSwipe = useSwipeToClose(() => setModalLoteAberto(false));
 
   const trimestresDisponiveis = useMemo(
     () =>
@@ -641,15 +645,26 @@ export function DashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) => voi
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-surface-container-lowest rounded-t-3xl border-t border-outline-variant shadow-xl p-5 safe-bottom flex flex-col gap-4"
+            style={filtroSwipe.sheetStyle}
+            className="w-full max-w-md bg-surface-container-lowest rounded-t-3xl border-t border-outline-variant shadow-xl px-5 pb-5 pt-2 safe-bottom flex flex-col gap-4"
           >
-            <div className="flex items-center justify-between">
+            <button
+              type="button"
+              aria-label="Arraste ou toque para fechar"
+              onClick={() => setFiltroSheetAberto(false)}
+              {...filtroSwipe.dragHandlers}
+              className="w-full flex justify-center pt-1 pb-2 cursor-grab active:cursor-grabbing touch-none"
+            >
+              <span className="w-10 h-1.5 rounded-full bg-outline-variant" />
+            </button>
+
+            <div className="flex items-center justify-between" {...filtroSwipe.dragHandlers}>
               <h2 className="font-title text-title-lg text-on-surface">Filtros</h2>
               <button
                 type="button"
                 aria-label="Fechar filtros"
                 onClick={() => setFiltroSheetAberto(false)}
-                className="w-8 h-8 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center"
+                className="hidden sm:flex w-8 h-8 rounded-full bg-surface-container text-on-surface-variant items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -771,13 +786,23 @@ export function DashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) => voi
         >
           <div
             onClick={(e) => e.stopPropagation()}
+            style={loteSwipe.sheetStyle}
             className="w-full sm:max-w-lg max-h-[88dvh] bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl flex flex-col overflow-hidden"
           >
-            <div className="sm:hidden flex justify-center pt-2.5 pb-1">
-              <span className="w-10 h-1 rounded-full bg-outline-variant" />
-            </div>
+            <button
+              type="button"
+              aria-label="Arraste ou toque para fechar"
+              onClick={() => setModalLoteAberto(false)}
+              {...loteSwipe.dragHandlers}
+              className="sm:hidden w-full flex justify-center pt-3 pb-2 cursor-grab active:cursor-grabbing touch-none shrink-0"
+            >
+              <span className="w-10 h-1.5 rounded-full bg-outline-variant" />
+            </button>
 
-            <header className="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-3">
+            <header
+              {...loteSwipe.dragHandlers}
+              className="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-3"
+            >
               <div>
                 <h2 className="font-headline text-headline-sm text-on-surface">
                   Matricular na Chamada
@@ -790,7 +815,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) => voi
                 type="button"
                 onClick={() => setModalLoteAberto(false)}
                 aria-label="Fechar"
-                className="w-8 h-8 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0"
+                className="hidden sm:flex w-8 h-8 rounded-full bg-surface-container text-on-surface-variant items-center justify-center shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>

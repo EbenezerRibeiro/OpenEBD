@@ -32,6 +32,7 @@ import {
   type TipoMovimentacaoCaixa,
 } from '../domain/types.ts';
 import { calcularTermometroClasse } from '../domain/attendance.ts';
+import { imprimirRelatorioTrimestral } from '../domain/report.ts';
 import { copyTextToClipboard } from '../utils/platform.ts';
 import { useApp } from '../context/AppContext.tsx';
 
@@ -849,11 +850,12 @@ export function FinanceiroPage() {
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => imprimirRelatorioTrimestral(state, trimestreAtivo)}
+                title="Gerar relatório trimestral completo (frequência e financeiro) em PDF / Impressão"
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-surface-container-lowest border border-outline-variant px-4 py-3 font-title text-title-md text-on-surface shadow-sm hover:bg-surface-container active:scale-[0.99] transition-all shrink-0"
               >
                 <Printer className="w-5 h-5 text-on-surface-variant" />
-                <span>PDF</span>
+                <span>Relatório PDF</span>
               </button>
             </div>
           </div>

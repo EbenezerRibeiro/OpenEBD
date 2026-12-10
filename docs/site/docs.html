@@ -139,14 +139,14 @@
 <!-- Top Navbar Fixa -->
 <header class="fixed top-0 left-0 right-0 z-50 h-16 bg-surface-container-lowest/85 backdrop-blur-xl border-b border-outline-variant/50">
 <div class="max-w-[1440px] mx-auto h-full px-4 md:px-6 flex items-center justify-between gap-4">
-<!-- Esquerda: Logo OpenEBD + badge Docs v1.1 -->
+<!-- Esquerda: Logo OpenEBD + badge Docs v1.2 -->
 <div class="flex items-center gap-3 shrink-0">
-<a class="flex items-center gap-2.5 group" href="./privacidade.html">
+<a class="flex items-center gap-2.5 group" href="./index.html">
 <img src="./logo-mark.png" alt="OpenEBD" class="w-8 h-8 rounded-lg object-contain border border-outline-variant/50 bg-white shrink-0" />
 <span class="font-title-lg text-title-lg font-bold tracking-tight text-on-surface">OpenEBD</span>
 </a>
 <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary-fixed/60 text-primary font-label-sm text-label-sm border border-primary/10">
-          Docs v1.1
+          Docs v1.2
         </span>
 </div>
 <!-- Centro: Barra de busca rápida -->
@@ -307,7 +307,7 @@
 <span class="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm border border-outline-variant/50">Windows &amp; Android</span>
 </div>
 <p class="font-body-md text-body-md text-on-surface-variant mb-3">
-                Acesse a página de lançamentos e escolha o arquivo <strong class="text-on-surface font-medium">OpenEBD-Setup-v1.1.exe</strong> para o computador da secretaria ou <strong class="text-on-surface font-medium">OpenEBD-v1.1.apk</strong> para o celular dos professores.
+                Acesse a página de lançamentos e escolha o arquivo <strong class="text-on-surface font-medium">OpenEBD_1.2.0_x64-setup.exe</strong> para o computador da secretaria ou <strong class="text-on-surface font-medium">OpenEBD_1.2.0_android.apk</strong> para o celular dos professores.
               </p>
 <div class="flex flex-wrap gap-2">
 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-md text-label-md border border-outline-variant/50">
@@ -467,16 +467,28 @@
               Antes do início de cada trimestre, use a aba <strong class="text-on-surface font-medium">Pedidos</strong> para consolidar a lista de revistas por classe (Adultos, Jovens, Adolescentes, Primários, etc.). O sistema calcula o total de exemplares de aluno e professor, controla quem já retirou e sinaliza pendências de pagamento.
             </p>
 </div>
-<!-- Bloco 3: Livraria & 2 Caixas -->
+<!-- Bloco 3: Livraria & 2 Caixas + Relatório PDF -->
 <div class="scroll-mt-24 p-5 rounded-xl bg-surface-container-lowest border border-outline-variant/60" id="livraria-caixas">
 <div class="flex items-center gap-3 mb-2.5">
 <div class="w-9 h-9 rounded-lg bg-primary-fixed/50 text-primary flex items-center justify-center">
 <span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
 </div>
-<h3 class="font-title-lg text-title-lg text-on-surface">Livraria &amp; Finanças (2 Caixas)</h3>
+<h3 class="font-title-lg text-title-lg text-on-surface">Livraria, Finanças (2 Caixas) &amp; Relatório PDF</h3>
 </div>
 <p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
-              O OpenEBD separa automaticamente as entradas financeiras em <strong class="text-on-surface font-medium">2 caixas independentes</strong>: o <em class="not-italic font-medium text-on-surface">Caixa da EBD</em> (ofertas de domingo e missões) e o <em class="not-italic font-medium text-on-surface">Caixa da Livraria</em> (venda de revistas, Bíblias e materiais). Isso garante transparência total na prestação de contas mensal com a tesouraria da igreja.
+              O OpenEBD separa automaticamente as entradas financeiras em <strong class="text-on-surface font-medium">2 caixas independentes</strong>: o <em class="not-italic font-medium text-on-surface">Caixa Geral da EBD</em> (ofertas de domingo e despesas) e o <em class="not-italic font-medium text-on-surface">Caixa de Revistas</em> (arrecadação vs. custo da editora com desconto). Ao final do trimestre, clique em <strong class="text-on-surface font-medium">Relatório PDF</strong> para gerar o documento A4 completo de prestação de contas (frequência por turma, saldos, livro caixa, pendências e assinaturas).
+            </p>
+</div>
+<!-- Bloco 4: Backup no Google Drive, Turso Automático e Excel -->
+<div class="scroll-mt-24 p-5 rounded-xl bg-surface-container-lowest border border-outline-variant/60" id="backup-drive-turso">
+<div class="flex items-center gap-3 mb-2.5">
+<div class="w-9 h-9 rounded-lg bg-secondary-container/40 text-secondary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">cloud_sync</span>
+</div>
+<h3 class="font-title-lg text-title-lg text-on-surface">Google Drive, Turso Automático &amp; Planilhas Excel</h3>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+              Em <strong class="text-on-surface font-medium">Equipe &amp; Backup</strong>, você pode ativar o backup silencioso no <em class="not-italic font-medium text-on-surface">Google Drive</em> (pasta oculta <code class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface font-label-sm">drive.appdata</code>), conectar um banco gratuito no <em class="not-italic font-medium text-on-surface">Turso</em> para sincronização automática entre secretaria e professores, e na aba <strong class="text-on-surface font-medium">Cópia</strong> baixar planilhas modelo em <strong class="text-on-surface font-medium">Excel (.xlsx)</strong> para importar ou exportar alunos, pedidos e financeiro em lote (100% offline).
             </p>
 </div>
 </div>

@@ -1,6 +1,6 @@
 <div align="center">
   <img src="./public/icon-512.png" alt="Logo OpenEBD" width="96" height="96" />
-  <h1>OpenEBD v1.1</h1>
+  <h1>OpenEBD v1.2</h1>
   <p>
     <strong>Sistema completo, gratuito, open source e local-first para gestão da Escola Bíblica Dominical (EBD)</strong>
   </p>
@@ -28,7 +28,7 @@ Não precisa saber programar nem compilar nada! Basta acessar a página de **Rel
 | Plataforma | Arquivo na Release | Como instalar |
 | :--- | :--- | :--- |
 | **Windows (PC / Notebook)** | `OpenEBD_*_x64-setup.exe` | Baixe e dê duplo clique para instalar. |
-| **Android (Celular / Tablet)** | `*-signed.apk` (ou `*-debug.apk`) | Baixe no celular, abra o arquivo e permita *"Instalar apps desconhecidos"*. |
+| **Android (Celular / Tablet)** | `OpenEBD_*_android.apk` | Baixe no celular, abra o arquivo e permita *"Instalar apps desconhecidos"*. |
 
 ---
 
@@ -40,12 +40,13 @@ O **OpenEBD** resolve o ciclo inteiro da Escola Bíblica Dominical com o design 
 
 - **Local-First Híbrido:** Funciona 100% offline gravando em **SQLite nativo** (`sqlite:openebd.db`) no Windows e Android (e IndexedDB/Dexie na Web).
 - **Backup Automático no Google Drive:** Login em 1 clique com **OAuth 2.0 PKCE** salvando na pasta oculta do app (`drive.appdata`), com backup silencioso automático e restauração direta na tela de configuração inicial.
-- **Sincronização Multi-Dispositivo (Turso):** Conecte um banco gratuito **Turso (libSQL)** (que não hiberna após 7 dias) e sincronize secretaria e professores sem conflitos via *Last-Write-Wins* (UUID v4).
+- **Sincronização Multi-Dispositivo Automática (Turso):** Conecte um banco gratuito **Turso (libSQL)** (que não hiberna após 7 dias) e sincronize secretaria e professores automaticamente (ao abrir o app, ao voltar online e após edições) sem conflitos via *Last-Write-Wins* (UUID v4).
+- **Planilhas Excel (`.xlsx`) & Relatório Trimestral PDF:** Importe/exporte alunos, pedidos e financeiro em lote por planilha modelo Excel (100% offline, na aba *Cópia* da Secretaria) e gere o **Relatório Trimestral A4 em PDF** com frequência por turma e prestação de contas dos 2 caixas.
 - **Convite de Equipe em 10 segundos (QR Code / WhatsApp):** A secretaria gera um convite com nome, cargo e classe do professor; ele abre o app, toca em *"Entrar com Convite"* e já cai direto na turma dele — sem configurar nada.
 
 ---
 
-## Funcionalidades Completas (v1.1.0)
+## Funcionalidades Completas (v1.2.0)
 
 ### 1. Configuração Inicial Guiada, Perfis & Isolamento por Classe
 - **Assistente em 3 passos** no primeiro uso (Igreja/PIX/PINs → Trimestre com datas calculadas automaticamente → Classes, Catálogo Padrão CBAD e Calendário Anual de 4 trimestres em 1 clique), com atalhos para **Entrar com Convite**, **Restaurar do Google Drive** ou testar com dados de exemplo.

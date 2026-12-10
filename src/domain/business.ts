@@ -825,6 +825,29 @@ export function formatDataBR(isoDate: string): string {
   return `${d}/${m}/${y}`;
 }
 
+/**
+ * Formata telefone brasileiro para exibição legível sem alterar o envio ao WhatsApp.
+ * Ex.: "5519988071055" -> "+55 (19) 98807-1055" | "19988071055" -> "(19) 98807-1055"
+ */
+export function formatTelefoneBR(raw?: string): string {
+  if (!raw) return '';
+  const d = raw.replace(/\D/g, '');
+  if (!d) return '';
+  if (d.length === 13 && d.startsWith('55')) {
+    return `+55 (${d.slice(2, 4)}) ${d.slice(4, 9)}-${d.slice(9)}`;
+  }
+  if (d.length === 12 && d.startsWith('55')) {
+    return `+55 (${d.slice(2, 4)}) ${d.slice(4, 8)}-${d.slice(8)}`;
+  }
+  if (d.length === 11) {
+    return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  }
+  if (d.length === 10) {
+    return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  }
+  return raw.trim();
+}
+
 export function exportJSON(state: AppState): string {
   return JSON.stringify(state, null, 2);
 }

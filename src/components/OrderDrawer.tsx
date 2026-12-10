@@ -15,6 +15,7 @@ import {
   calcularValorPedido,
   createId,
   formatBRL,
+  formatTelefoneBR,
   gerarMensagemWhatsApp,
   isCatalogoAtivo,
   isNotDeleted,
@@ -25,6 +26,7 @@ import {
   encontrarPendenciasMatriculaDoPedido,
 } from '../domain/attendance.ts';
 import { copyTextToClipboard, openExternalUrl } from '../utils/platform.ts';
+import { useSwipeToClose } from '../utils/useSwipeToClose.ts';
 import type { FormaPagamento, Pedido, StatusPagamento, WhatsappMsgTipo } from '../domain/types.ts';
 import { useApp } from '../context/AppContext.tsx';
 
@@ -36,6 +38,7 @@ export function OrderDrawer({
   onClose: () => void;
 }) {
   const { state, trimestreAtivo, updateState } = useApp();
+  const { dragHandlers, sheetStyle } = useSwipeToClose(onClose);
   const [msgTipo, setMsgTipo] = useState<WhatsappMsgTipo>('confirmacao');
   const [mensagem, setMensagem] = useState('');
   const [msgCopiada, setMsgCopiada] = useState(false);
@@ -288,16 +291,25 @@ export function OrderDrawer({
     >
       <aside
         aria-labelledby="drawer-family-title"
+        style={sheetStyle}
         className="w-full sm:w-[460px] bg-surface-container-lowest max-h-[92dvh] sm:max-h-none sm:h-full rounded-t-3xl sm:rounded-none border-t sm:border-t-0 sm:border-l border-outline-variant shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Drag Handle Mobile */}
-        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5">
-          <span className="w-10 h-1 rounded-full bg-outline-variant" />
+        {/* Drag Handle Mobile (puxe para baixo ou toque para fechar) */}
+        <div
+          {...dragHandlers}
+          onClick={onClose}
+          className="sm:hidden flex justify-center pt-3 pb-1.5 cursor-grab active:cursor-grabbing touch-none"
+          aria-label="Arraste ou toque para fechar"
+        >
+          <span className="w-11 h-1.5 rounded-full bg-outline-variant" />
         </div>
 
-        {/* Header Limpo estilo Stitch */}
-        <header className="px-6 py-4 sm:py-5 border-b border-outline-variant flex items-start justify-between gap-4 shrink-0">
+        {/* Header Limpo estilo Stitch (também aceita arrastar para baixo no mobile) */}
+        <header
+          {...dragHandlers}
+          className="px-6 py-4 sm:py-5 border-b border-outline-variant flex items-start justify-between gap-4 shrink-0 touch-pan-x"
+        >
           <div className="min-w-0">
             <h2
               id="drawer-family-title"
@@ -306,7 +318,9 @@ export function OrderDrawer({
               {pedido.responsavelNome}
             </h2>
             <p className="font-body text-body-sm text-on-surface-variant mt-0.5 tabular-nums truncate">
-              {pedido.responsavelWhatsapp || 'Sem WhatsApp cadastrado'}
+              {pedido.responsavelWhatsapp
+                ? formatTelefoneBR(pedido.responsavelWhatsapp)
+                : 'Sem WhatsApp cadastrado'}
               {pedido.observacao ? ` · ${pedido.observacao}` : ''}
             </p>
           </div>
@@ -314,7 +328,7 @@ export function OrderDrawer({
             type="button"
             onClick={onClose}
             aria-label="Fechar"
-            className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors shrink-0"
+            className="hidden sm:inline-flex p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>

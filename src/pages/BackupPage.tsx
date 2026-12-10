@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileSpreadsheet,
   GitMerge,
   HardDriveUpload,
   LogIn,
@@ -44,6 +45,8 @@ import {
   type ConviteEquipePayload,
 } from '../domain/invite.ts';
 import { sincronizarComTurso, testarConexaoTurso } from '../domain/turso.ts';
+import { exportarFinanceiroXlsx } from '../domain/excel.ts';
+import { ExcelImportModal } from '../components/ExcelImportModal.tsx';
 import type { CargoEquipe, MembroEquipe } from '../domain/types.ts';
 import {
   copyTextToClipboard,
@@ -51,7 +54,6 @@ import {
   openExternalUrl,
 } from '../utils/platform.ts';
 import { useApp } from '../context/AppContext.tsx';
-import { saveAppState } from '../storage/db.ts';
 import type { PerfilAcesso } from './WelcomeProfilePage.tsx';
 
 type AbaBackup = 'equipe' | 'nuvem' | 'copia';
@@ -80,6 +82,17 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
   const [showColarSync, setShowColarSync] = useState(false);
   const [textoPacote, setTextoPacote] = useState('');
 
+  // Planilhas Excel (exclusivo Secretaria)
+  const [excelModo, setExcelModo] = useState<'pessoas' | 'pedidos' | null>(null);
+  const [trimestreExcelId, setTrimestreExcelId] = useState('');
+  const trimestresOrdenados = [...state.trimestres]
+    .filter(isNotDeleted)
+    .sort((a, b) => b.ano - a.ano || b.numero - a.numero);
+  const trimestreExcelAlvo =
+    trimestresOrdenados.find((t) => t.id === trimestreExcelId) ??
+    trimestreAtivo ??
+    trimestresOrdenados[0];
+
   // Equipe & Convites por QR Code
   const classesAtivas = state.classes.filter((c) => isNotDeleted(c) && c.ativo);
   const equipeAtiva = (state.equipe ?? []).filter(isNotDeleted);
@@ -102,6 +115,14 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
     state.byobSync?.provider === 'turso' ? (state.byobSync.authToken ?? '') : '',
   );
   const [syncEmAndamento, setSyncEmAndamento] = useState(false);
+
+  useEffect(() => {
+    if (state.byobSync?.provider === 'turso') {
+      setTursoUrl(state.byobSync.url || '');
+      setTursoToken(state.byobSync.authToken || '');
+      setShowTurso(true);
+    }
+  }, [state.byobSync?.provider, state.byobSync?.url, state.byobSync?.authToken]);
 
   // Google Drive Backup Automático (OAuth 2.0 PKCE + appDataFolder)
   const [driveAuth, setDriveAuth] = useState<GoogleDriveAuthState | null>(() =>
@@ -211,8 +232,7 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
         setFeedback({ tipo: 'err', msg: res.error });
         return;
       }
-      await saveAppState(res.state);
-      await updateState(() => res.state);
+      await updateState(() => res.state, { skipCloudSync: true });
       setFeedback({
         tipo: 'ok',
         msg: 'Dados restaurados com sucesso a partir do seu Google Drive!',
@@ -378,8 +398,7 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
         setFeedback({ tipo: 'err', msg: res.error });
         return;
       }
-      await saveAppState(res.state);
-      await updateState(() => res.state);
+      await updateState(() => res.state, { skipCloudSync: true });
       setFeedback({
         tipo: 'ok',
         msg: res.tinhaRemoto
@@ -425,7 +444,6 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
         setFeedback({ tipo: 'err', msg: res.error });
         return;
       }
-      await saveAppState(res.state);
       await updateState(() => res.state);
       setFeedback({ tipo: 'ok', msg: 'Cópia de segurança restaurada com sucesso!' });
     } catch {
@@ -441,7 +459,6 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
       setFeedback({ tipo: 'err', msg: res.error });
       return false;
     }
-    await saveAppState(res.state);
     await updateState(() => res.state);
     const { resumo } = res;
     setFeedback({
@@ -1111,9 +1128,79 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
         </>
       )}
 
-      {/* ABA 3: Cópia de Segurança Local, Chamada Offline e Página Pública */}
+      {/* ABA 3: Cópia de Segurança Local, Planilhas Excel, Chamada Offline e Página Pública */}
       {abaAtiva === 'copia' && (
         <>
+          {/* Planilhas Excel (.xlsx / .csv) — Exclusivo Secretaria */}
+          {perfil === 'secretaria' && (
+            <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 rounded-full bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+                    <FileSpreadsheet className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <h2 className="font-headline text-headline-md text-on-surface">
+                      Planilhas Excel (.xlsx / .csv)
+                    </h2>
+                    <p className="font-body text-label-md text-on-surface-variant">
+                      Baixe a planilha modelo, importe alunos/pedidos em massa com prévia segura ou exporte relatórios em Excel.
+                    </p>
+                  </div>
+                </div>
+
+                {trimestresOrdenados.length > 1 && trimestreExcelAlvo && (
+                  <select
+                    aria-label="Trimestre para planilhas Excel"
+                    value={trimestreExcelAlvo.id}
+                    onChange={(e) => setTrimestreExcelId(e.target.value)}
+                    className="min-h-9 px-3 rounded-xl border border-outline-variant bg-surface-container-low font-label text-label-md text-on-surface shrink-0 self-start sm:self-auto"
+                  >
+                    {trimestresOrdenados.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.nome}
+                        {t.ativo ? ' (Em aula)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setExcelModo('pessoas')}
+                  className="min-h-11 px-4 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center justify-center gap-1.5 hover:opacity-95 active:scale-95 transition-all"
+                >
+                  <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                  Pessoas &amp; Classes
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!trimestreExcelAlvo}
+                  onClick={() => setExcelModo('pedidos')}
+                  className="min-h-11 px-4 rounded-xl border border-primary text-primary font-label text-label-md inline-flex items-center justify-center gap-1.5 hover:bg-primary-container/25 active:scale-95 transition-all disabled:opacity-45"
+                >
+                  <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                  Pedidos de Revistas
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!trimestreExcelAlvo}
+                  onClick={() =>
+                    trimestreExcelAlvo && exportarFinanceiroXlsx(state, trimestreExcelAlvo)
+                  }
+                  className="min-h-11 px-4 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-md inline-flex items-center justify-center gap-1.5 hover:bg-surface-container active:scale-95 transition-all disabled:opacity-45"
+                >
+                  <Download className="w-4 h-4 shrink-0 text-success" />
+                  Exportar Financeiro
+                </button>
+              </div>
+            </section>
+          )}
+
           {/* 3. Receber Chamada de Domingo (Offline / WhatsApp) */}
           <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4">
         <div className="flex items-center gap-3">
@@ -1245,6 +1332,12 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
       </section>
         </>
       )}
+        <ExcelImportModal
+          open={excelModo !== null}
+          modo={excelModo ?? 'pessoas'}
+          trimestre={trimestreExcelAlvo}
+          onClose={() => setExcelModo(null)}
+        />
     </div>
   );
 }

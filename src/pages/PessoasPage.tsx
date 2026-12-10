@@ -3,6 +3,7 @@ import {
   Check,
   Copy,
   GraduationCap,
+  ListFilter,
   ListPlus,
   MessageCircle,
   Pencil,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import {
   buildWhatsAppUrl,
+  formatTelefoneBR,
   isNotDeleted,
   limparTelefone,
 } from '../domain/business.ts';
@@ -26,6 +28,7 @@ import {
 } from '../domain/attendance.ts';
 import type { PapelPessoa, Pessoa } from '../domain/types.ts';
 import { copyTextToClipboard, openExternalUrl } from '../utils/platform.ts';
+import { useSwipeToClose } from '../utils/useSwipeToClose.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { NovoPedidoModal } from '../components/NovoPedidoModal.tsx';
 
@@ -73,6 +76,8 @@ export function PessoasPage({
   const [busca, setBusca] = useState('');
   const [filtroClasseId, setFiltroClasseId] = useState(lockedClasseId || 'todas');
   const [filtroPapel, setFiltroPapel] = useState<'todos' | PapelPessoa>('todos');
+  const [filtroSheetAberto, setFiltroSheetAberto] = useState(false);
+  const swipeFiltro = useSwipeToClose(() => setFiltroSheetAberto(false));
 
   // Formulário lateral Desktop (Novo cadastro rápido)
   const [novoNome, setNovoNome] = useState('');
@@ -89,9 +94,11 @@ export function PessoasPage({
   const [msgPessoa, setMsgPessoa] = useState<Pessoa | null>(null);
   const [msgTexto, setMsgTexto] = useState('');
   const [msgCopiada, setMsgCopiada] = useState(false);
+  const swipeMsg = useSwipeToClose(() => setMsgPessoa(null));
 
   // Popup 3: Ação Lápis / + Nova Pessoa Mobile (Editar ou Criar Pessoa)
   const [modalPessoaAberto, setModalPessoaAberto] = useState(false);
+  const swipePessoa = useSwipeToClose(() => setModalPessoaAberto(false));
   const [editandoPessoa, setEditandoPessoa] = useState<Pessoa | null>(null);
   const [modalNome, setModalNome] = useState('');
   const [modalWhatsapp, setModalWhatsapp] = useState('');
@@ -536,14 +543,101 @@ export function PessoasPage({
                 </button>
               </div>
 
-              {/* Chips de filtro por Classe (se não travado) + Papel */}
-              <div className="flex flex-col gap-2">
+              {/* Mobile: Chips rápidos + Botão Filtros (padrão Pedidos — sem barra de rolagem) */}
+              <div className="flex sm:hidden items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!lockedClasseId) setFiltroClasseId('todas');
+                      setFiltroPapel('todos');
+                    }}
+                    className={`min-h-8 px-3.5 rounded-full font-label text-label-md border whitespace-nowrap shrink-0 transition-colors ${
+                      (lockedClasseId || filtroClasseId === 'todas') && filtroPapel === 'todos'
+                        ? 'bg-primary text-on-primary border-primary'
+                        : 'bg-surface-container-low text-on-surface-variant border-outline-variant'
+                    }`}
+                  >
+                    Todos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFiltroPapel(filtroPapel === 'professor' ? 'todos' : 'professor')
+                    }
+                    className={`min-h-8 px-3.5 rounded-full font-label text-label-md border whitespace-nowrap shrink-0 transition-colors ${
+                      filtroPapel === 'professor'
+                        ? 'bg-primary text-on-primary border-primary'
+                        : 'bg-surface-container-low text-on-surface-variant border-outline-variant'
+                    }`}
+                  >
+                    Professores
+                  </button>
+                </div>
+
+                {(() => {
+                  const qtdFiltros =
+                    (!lockedClasseId && filtroClasseId !== 'todas' ? 1 : 0) +
+                    (filtroPapel !== 'todos' ? 1 : 0);
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setFiltroSheetAberto(true)}
+                      className={`min-h-8 px-3.5 rounded-full font-label text-label-md border inline-flex items-center gap-1.5 shrink-0 transition-colors ${
+                        qtdFiltros > 0
+                          ? 'bg-primary-container text-primary border-primary/30'
+                          : 'bg-surface-container-lowest text-on-surface border-outline-variant'
+                      }`}
+                    >
+                      <ListFilter className="w-3.5 h-3.5" />
+                      Filtros
+                      {qtdFiltros > 0 && (
+                        <span className="w-4 h-4 rounded-full bg-primary text-on-primary text-[10px] font-bold inline-flex items-center justify-center">
+                          {qtdFiltros}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })()}
+              </div>
+
+              {/* Resumo discreto quando há classe ou papel específico filtrado no mobile */}
+              {((!lockedClasseId && filtroClasseId !== 'todas') ||
+                (filtroPapel !== 'todos' && filtroPapel !== 'professor')) && (
+                <div className="flex sm:hidden items-center justify-between gap-2 pt-0.5 text-label-sm">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    {!lockedClasseId && filtroClasseId !== 'todas' && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-primary-container/70 text-primary font-label text-label-sm truncate">
+                        {classesAtivas.find((c) => c.id === filtroClasseId)?.nome ?? 'Classe'}
+                      </span>
+                    )}
+                    {filtroPapel !== 'todos' && filtroPapel !== 'professor' && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface font-label text-label-sm">
+                        {getLabelPapel(filtroPapel)}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!lockedClasseId) setFiltroClasseId('todas');
+                      setFiltroPapel('todos');
+                    }}
+                    className="font-label text-label-sm text-primary shrink-0"
+                  >
+                    Limpar
+                  </button>
+                </div>
+              )}
+
+              {/* Desktop: Chips de filtro por Classe (se não travado) + Papel com flex-wrap */}
+              <div className="hidden sm:flex flex-col gap-2">
                 {!lockedClasseId && classesAtivas.length > 0 && (
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setFiltroClasseId('todas')}
-                      className={`min-h-8 px-3 rounded-full font-label text-label-sm border whitespace-nowrap shrink-0 transition-colors ${
+                      className={`min-h-8 px-3 rounded-full font-label text-label-sm border whitespace-nowrap transition-colors ${
                         filtroClasseId === 'todas'
                           ? 'bg-primary text-on-primary border-primary'
                           : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:text-on-surface'
@@ -556,7 +650,7 @@ export function PessoasPage({
                         key={c.id}
                         type="button"
                         onClick={() => setFiltroClasseId(c.id)}
-                        className={`min-h-8 px-3 rounded-full font-label text-label-sm border whitespace-nowrap shrink-0 transition-colors ${
+                        className={`min-h-8 px-3 rounded-full font-label text-label-sm border whitespace-nowrap transition-colors ${
                           filtroClasseId === c.id
                             ? 'bg-primary text-on-primary border-primary'
                             : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:text-on-surface'
@@ -568,7 +662,7 @@ export function PessoasPage({
                   </div>
                 )}
 
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {(
                     [
                       { id: 'todos', label: 'Todos' },
@@ -582,7 +676,7 @@ export function PessoasPage({
                       key={fp.id}
                       type="button"
                       onClick={() => setFiltroPapel(fp.id)}
-                      className={`min-h-7 px-3 rounded-full font-label text-label-sm border whitespace-nowrap shrink-0 transition-colors ${
+                      className={`min-h-7 px-3 rounded-full font-label text-label-sm border whitespace-nowrap transition-colors ${
                         filtroPapel === fp.id
                           ? 'bg-surface-container-highest text-on-surface border-outline font-semibold'
                           : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:text-on-surface'
@@ -650,7 +744,7 @@ export function PessoasPage({
                               )}
                               {p.whatsapp || deps.length > 0 ? ' · ' : ''}
                             </span>
-                            {p.whatsapp ? p.whatsapp : !deps.length ? '' : ''}
+                            {p.whatsapp ? formatTelefoneBR(p.whatsapp) : ''}
                             {deps.length > 0
                               ? `${p.whatsapp ? ' · ' : ''}${deps.length} dep.`
                               : ''}
@@ -848,26 +942,36 @@ export function PessoasPage({
         >
           <div
             onClick={(e) => e.stopPropagation()}
+            style={swipeMsg.sheetStyle}
             className="w-full sm:max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl overflow-hidden"
           >
-            <div className="sm:hidden flex justify-center pt-2.5 pb-1">
-              <span className="w-10 h-1 rounded-full bg-outline-variant" />
+            <div
+              {...swipeMsg.dragHandlers}
+              onClick={() => setMsgPessoa(null)}
+              className="sm:hidden flex justify-center pt-3 pb-1.5 cursor-grab active:cursor-grabbing touch-none"
+              aria-label="Arraste ou toque para fechar"
+            >
+              <span className="w-11 h-1.5 rounded-full bg-outline-variant" />
             </div>
 
-            <header className="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-3">
+            <header
+              {...swipeMsg.dragHandlers}
+              className="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-3 touch-pan-x"
+            >
               <div className="min-w-0">
                 <h2 className="font-headline text-headline-sm text-on-surface truncate">
                   Enviar WhatsApp
                 </h2>
                 <p className="font-body text-label-md text-on-surface-variant truncate tabular-nums">
-                  {msgPessoa.nome} · {msgPessoa.whatsapp || 'Sem telefone cadastrado'}
+                  {msgPessoa.nome} ·{' '}
+                  {msgPessoa.whatsapp ? formatTelefoneBR(msgPessoa.whatsapp) : 'Sem telefone cadastrado'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setMsgPessoa(null)}
                 aria-label="Fechar"
-                className="w-8 h-8 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0"
+                className="hidden sm:flex w-8 h-8 rounded-full bg-surface-container text-on-surface-variant items-center justify-center shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -944,13 +1048,22 @@ export function PessoasPage({
           <form
             onSubmit={(e) => void salvarModalPessoa(e)}
             onClick={(e) => e.stopPropagation()}
+            style={swipePessoa.sheetStyle}
             className="w-full sm:max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl overflow-hidden"
           >
-            <div className="sm:hidden flex justify-center pt-2.5 pb-1">
-              <span className="w-10 h-1 rounded-full bg-outline-variant" />
+            <div
+              {...swipePessoa.dragHandlers}
+              onClick={() => setModalPessoaAberto(false)}
+              className="sm:hidden flex justify-center pt-3 pb-1.5 cursor-grab active:cursor-grabbing touch-none"
+              aria-label="Arraste ou toque para fechar"
+            >
+              <span className="w-11 h-1.5 rounded-full bg-outline-variant" />
             </div>
 
-            <header className="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-3">
+            <header
+              {...swipePessoa.dragHandlers}
+              className="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-3 touch-pan-x"
+            >
               <h2 className="font-headline text-headline-sm text-on-surface">
                 {editandoPessoa ? 'Editar Pessoa' : 'Nova Pessoa'}
               </h2>
@@ -958,7 +1071,7 @@ export function PessoasPage({
                 type="button"
                 onClick={() => setModalPessoaAberto(false)}
                 aria-label="Fechar"
-                className="w-8 h-8 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0"
+                className="hidden sm:flex w-8 h-8 rounded-full bg-surface-container text-on-surface-variant items-center justify-center shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1123,6 +1236,130 @@ export function PessoasPage({
               </div>
             </footer>
           </form>
+        </div>
+      )}
+
+      {/* Bottom Sheet de Filtros (Mobile — padrão Pedidos) */}
+      {filtroSheetAberto && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 backdrop-blur-[2px]"
+          onClick={() => setFiltroSheetAberto(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={swipeFiltro.sheetStyle}
+            className="w-full max-w-md max-h-[85dvh] bg-surface-container-lowest rounded-t-3xl border-t border-outline-variant shadow-xl px-5 pb-5 pt-2 safe-bottom flex flex-col gap-4 overflow-y-auto"
+          >
+            <button
+              type="button"
+              aria-label="Arraste ou toque para fechar"
+              onClick={() => setFiltroSheetAberto(false)}
+              {...swipeFiltro.dragHandlers}
+              className="w-full flex justify-center pt-1 pb-2 cursor-grab active:cursor-grabbing touch-none shrink-0"
+            >
+              <span className="w-10 h-1.5 rounded-full bg-outline-variant" />
+            </button>
+
+            <div className="flex items-center justify-between" {...swipeFiltro.dragHandlers}>
+              <h2 className="font-title text-title-lg text-on-surface">Filtros</h2>
+              <button
+                type="button"
+                aria-label="Fechar filtros"
+                onClick={() => setFiltroSheetAberto(false)}
+                className="hidden sm:flex w-8 h-8 rounded-full bg-surface-container text-on-surface-variant items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {!lockedClasseId && classesAtivas.length > 0 && (
+                <div className="space-y-2">
+                  <span className="font-label text-label-md text-on-surface-variant block">
+                    Classe
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFiltroClasseId('todas')}
+                      className={`px-3.5 py-1.5 rounded-full font-label text-label-md border transition-colors ${
+                        filtroClasseId === 'todas'
+                          ? 'bg-primary text-on-primary border-primary'
+                          : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant'
+                      }`}
+                    >
+                      Todas as classes
+                    </button>
+                    {classesAtivas.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setFiltroClasseId(c.id)}
+                        className={`px-3.5 py-1.5 rounded-full font-label text-label-md border transition-colors ${
+                          filtroClasseId === c.id
+                            ? 'bg-primary text-on-primary border-primary'
+                            : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant'
+                        }`}
+                      >
+                        {c.nome}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <span className="font-label text-label-md text-on-surface-variant block">
+                  Papel na EBD
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { id: 'todos', label: 'Todos' },
+                      { id: 'aluno', label: 'Alunos' },
+                      { id: 'professor', label: 'Professores' },
+                      { id: 'visitante', label: 'Visitantes' },
+                      { id: 'nao_matriculado', label: 'Não matriculados' },
+                    ] as const
+                  ).map((fp) => (
+                    <button
+                      key={fp.id}
+                      type="button"
+                      onClick={() => setFiltroPapel(fp.id)}
+                      className={`px-3.5 py-1.5 rounded-full font-label text-label-md border transition-colors ${
+                        filtroPapel === fp.id
+                          ? 'bg-primary text-on-primary border-primary'
+                          : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant'
+                      }`}
+                    >
+                      {fp.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 pt-2 border-t border-outline-variant">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!lockedClasseId) setFiltroClasseId('todas');
+                  setFiltroPapel('todos');
+                  setFiltroSheetAberto(false);
+                }}
+                className="flex-1 h-11 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-lg"
+              >
+                Limpar
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltroSheetAberto(false)}
+                className="flex-1 h-11 rounded-xl bg-primary text-on-primary font-label text-label-lg"
+              >
+                Aplicar Filtros
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

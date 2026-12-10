@@ -17,14 +17,22 @@ import {
   loadGoogleDriveAuth,
   salvarBackupNoGoogleDrive,
 } from '../domain/googleDrive.ts';
+import { sincronizarComTurso } from '../domain/turso.ts';
 import type { AppState, Trimestre } from '../domain/types.ts';
 import { loadAppState, saveAppState } from '../storage/db.ts';
+
+export interface UpdateStateOptions {
+  skipCloudSync?: boolean;
+}
 
 interface AppContextValue {
   state: AppState;
   loading: boolean;
   trimestreAtivo: Trimestre | undefined;
-  updateState: (updater: (prev: AppState) => AppState) => Promise<void>;
+  updateState: (
+    updater: (prev: AppState) => AppState,
+    options?: UpdateStateOptions,
+  ) => Promise<void>;
   carregarDadosExemplo: () => Promise<void>;
 }
 
@@ -34,6 +42,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(() => createEmptyState());
   const [loading, setLoading] = useState(true);
   const driveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tursoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tursoInFlightRef = useRef(false);
+  const stateRef = useRef<AppState>(state);
+  stateRef.current = state;
 
   const agendarBackupGoogleDrive = useCallback((nextState: AppState) => {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
@@ -48,11 +60,65 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }, 4000);
   }, []);
 
+  const executarSyncTursoSilencioso = useCallback(async (baseState: AppState) => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const syncCfg = baseState.byobSync;
+    if (syncCfg?.provider !== 'turso' || !syncCfg.url || !syncCfg.authToken) return;
+    if (tursoInFlightRef.current) return;
+
+    tursoInFlightRef.current = true;
+    try {
+      const res = await sincronizarComTurso(baseState, syncCfg.url, syncCfg.authToken);
+      if (res.success) {
+        setState(res.state);
+        void saveAppState(res.state);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('openebd:turso-updated'));
+        }
+      } else if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('openebd:turso-error', { detail: res.error }),
+        );
+      }
+    } finally {
+      tursoInFlightRef.current = false;
+    }
+  }, []);
+
+  const agendarSyncTurso = useCallback(
+    (nextState: AppState) => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const syncCfg = nextState.byobSync;
+      if (syncCfg?.provider !== 'turso' || !syncCfg.url || !syncCfg.authToken) return;
+      if (tursoTimerRef.current) clearTimeout(tursoTimerRef.current);
+      tursoTimerRef.current = setTimeout(() => {
+        void executarSyncTursoSilencioso(stateRef.current);
+      }, 4000);
+    },
+    [executarSyncTursoSilencioso],
+  );
+
   useEffect(() => {
     return () => {
       if (driveTimerRef.current) clearTimeout(driveTimerRef.current);
+      if (tursoTimerRef.current) clearTimeout(tursoTimerRef.current);
     };
   }, []);
+
+  // Auto-sync do Turso ao abrir o app ou voltar a ficar online
+  useEffect(() => {
+    if (loading) return;
+    const syncCfg = state.byobSync;
+    if (syncCfg?.provider !== 'turso' || !syncCfg.url || !syncCfg.authToken) return;
+
+    const dispararSync = () => {
+      void executarSyncTursoSilencioso(stateRef.current);
+    };
+
+    dispararSync();
+    window.addEventListener('online', dispararSync);
+    return () => window.removeEventListener('online', dispararSync);
+  }, [loading, state.byobSync?.provider, state.byobSync?.url, state.byobSync?.authToken, executarSyncTursoSilencioso]);
 
   // Automação silenciosa: ao abrir o app ou voltar a ficar online, verifica se o último backup
   // no Google Drive tem mais de 48h (~3x/semana) e atualiza automaticamente sem precisar clicar.
@@ -102,15 +168,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updateState = useCallback(
-    async (updater: (prev: AppState) => AppState) => {
+    async (updater: (prev: AppState) => AppState, options?: UpdateStateOptions) => {
       setState((prev) => {
         const next = updater(prev);
         void saveAppState(next);
-        agendarBackupGoogleDrive(next);
+        if (!options?.skipCloudSync) {
+          agendarBackupGoogleDrive(next);
+          agendarSyncTurso(next);
+        }
         return next;
       });
     },
-    [agendarBackupGoogleDrive],
+    [agendarBackupGoogleDrive, agendarSyncTurso],
   );
 
   const carregarDadosExemplo = useCallback(async () => {

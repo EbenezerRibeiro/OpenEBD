@@ -24,6 +24,7 @@ import {
 } from '../utils/theme.ts';
 import { openExternalUrl } from '../utils/platform.ts';
 import {
+  APP_VERSION,
   dispensarVersao,
   verificarAtualizacaoOpenEBD,
   type UpdateInfo,
@@ -103,6 +104,7 @@ export function AppShell({
     resolveEffectiveTheme(getStoredTheme()),
   );
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [checandoUpdate, setChecandoUpdate] = useState(false);
 
   useEffect(() => {
     const onTheme = () => setTemaEfetivo(resolveEffectiveTheme(getStoredTheme()));
@@ -112,13 +114,29 @@ export function AppShell({
 
   useEffect(() => {
     let ativo = true;
-    void verificarAtualizacaoOpenEBD().then((info) => {
-      if (ativo && info) setUpdateInfo(info);
-    });
+    const checar = () => {
+      void verificarAtualizacaoOpenEBD().then((info) => {
+        if (ativo && info) setUpdateInfo(info);
+      });
+    };
+    checar();
+    window.addEventListener('online', checar);
     return () => {
       ativo = false;
+      window.removeEventListener('online', checar);
     };
   }, []);
+
+  const handleChecarUpdateManual = async () => {
+    if (checandoUpdate) return;
+    setChecandoUpdate(true);
+    try {
+      const info = await verificarAtualizacaoOpenEBD(true);
+      if (info) setUpdateInfo(info);
+    } finally {
+      setChecandoUpdate(false);
+    }
+  };
 
   const handleToggleTema = () => {
     setTemaEfetivo(toggleLightDark());
@@ -183,7 +201,14 @@ export function AppShell({
                 <span className="font-title text-title-md text-on-surface font-bold tracking-tight truncate">
                   OpenEBD
                 </span>
-                <span className="font-mono text-[10px] text-on-surface-variant">v1.1</span>
+                <button
+                  type="button"
+                  onClick={() => void handleChecarUpdateManual()}
+                  title="Clique para verificar atualizações"
+                  className="font-mono text-[10px] text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
+                >
+                  {checandoUpdate ? '...' : `v${APP_VERSION}`}
+                </button>
               </div>
               {trimestresVisiveis.length > 0 && (
                 <div className="relative inline-flex items-center mt-0.5 max-w-full">

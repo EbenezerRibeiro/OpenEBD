@@ -4,6 +4,7 @@ import {
   criarCatalogoItem,
   criarPedido,
   formatBRL,
+  formatTelefoneBR,
   gerarCatalogoPadrao,
   isCatalogoAtivo,
   isNotDeleted,
@@ -15,6 +16,7 @@ import {
 } from '../domain/attendance.ts';
 import type { FormaPagamento, Pedido, Pessoa, StatusPagamento } from '../domain/types.ts';
 import { useApp } from '../context/AppContext.tsx';
+import { useSwipeToClose } from '../utils/useSwipeToClose.ts';
 
 type PagamentoInicial = 'pendente' | 'pix' | 'dinheiro' | 'subsidiado';
 
@@ -38,6 +40,7 @@ export function NovoPedidoModal({
   onSuccess?: (pedidoId: string) => void;
 }) {
   const { state, trimestreAtivo, updateState } = useApp();
+  const { dragHandlers, sheetStyle } = useSwipeToClose(onClose);
 
   const trimestresDisponiveis = useMemo(
     () =>
@@ -435,15 +438,24 @@ export function NovoPedidoModal({
       <form
         onSubmit={(e) => void handleSalvar(e)}
         onClick={(e) => e.stopPropagation()}
+        style={sheetStyle}
         className="w-full sm:max-w-lg max-h-[92dvh] bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl flex flex-col overflow-hidden"
       >
         {/* Drag handle Mobile */}
-        <div className="sm:hidden flex justify-center pt-2.5 pb-1">
-          <span className="w-10 h-1 rounded-full bg-outline-variant" />
+        <div
+          {...dragHandlers}
+          onClick={onClose}
+          className="sm:hidden flex justify-center pt-3 pb-1.5 cursor-grab active:cursor-grabbing touch-none"
+          aria-label="Arraste ou toque para fechar"
+        >
+          <span className="w-11 h-1.5 rounded-full bg-outline-variant" />
         </div>
 
         {/* Header */}
-        <header className="px-5 py-3.5 sm:py-4 border-b border-outline-variant flex items-center justify-between gap-3">
+        <header
+          {...dragHandlers}
+          className="px-5 py-3.5 sm:py-4 border-b border-outline-variant flex items-center justify-between gap-3 touch-pan-x"
+        >
           <div className="flex items-center gap-3 min-w-0">
             <span className="hidden sm:flex w-9 h-9 rounded-xl bg-primary-container text-primary items-center justify-center shrink-0">
               <ShoppingBag className="w-5 h-5" />
@@ -481,7 +493,7 @@ export function NovoPedidoModal({
             type="button"
             onClick={onClose}
             aria-label="Fechar"
-            className="w-8 h-8 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-center shrink-0"
+            className="hidden sm:flex w-8 h-8 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -509,7 +521,9 @@ export function NovoPedidoModal({
                     )}
                   </div>
                   <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
-                    {responsavelWhatsapp || 'Sem WhatsApp cadastrado'}
+                    {responsavelWhatsapp
+                      ? formatTelefoneBR(responsavelWhatsapp)
+                      : 'Sem WhatsApp cadastrado'}
                   </p>
                 </div>
                 <button

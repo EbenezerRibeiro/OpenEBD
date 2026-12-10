@@ -1,11 +1,11 @@
 import { isAndroidRuntime } from '../domain/googleDrive.ts';
 
-export const APP_VERSION = '1.1.3';
+export const APP_VERSION = '1.2.0';
 const GITHUB_LATEST_RELEASE_API =
   'https://api.github.com/repos/EbenezerRibeiro/OpenEBD/releases/latest';
 const CHECK_CACHE_KEY = 'openebd_update_check_v1';
 const DISMISSED_VERSION_KEY = 'openebd_update_dismissed_v1';
-const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas
 
 export interface UpdateInfo {
   versaoAtual: string;
@@ -49,6 +49,7 @@ function foiDispensada(versao: string): boolean {
 
 interface CachedUpdateResult {
   checkedAt: number;
+  appVersion?: string;
   info: UpdateInfo | null;
 }
 
@@ -64,7 +65,10 @@ export async function verificarAtualizacaoOpenEBD(
       const raw = localStorage.getItem(CHECK_CACHE_KEY);
       if (raw) {
         const cached = JSON.parse(raw) as CachedUpdateResult;
-        if (Date.now() - cached.checkedAt < SIX_HOURS_MS) {
+        if (
+          cached.appVersion === APP_VERSION &&
+          Date.now() - cached.checkedAt < CACHE_TTL_MS
+        ) {
           if (cached.info && foiDispensada(cached.info.novaVersao)) return null;
           return cached.info;
         }
@@ -94,7 +98,11 @@ export async function verificarAtualizacaoOpenEBD(
       try {
         localStorage.setItem(
           CHECK_CACHE_KEY,
-          JSON.stringify({ checkedAt: Date.now(), info: null } satisfies CachedUpdateResult),
+          JSON.stringify({
+            checkedAt: Date.now(),
+            appVersion: APP_VERSION,
+            info: null,
+          } satisfies CachedUpdateResult),
         );
       } catch {
         // ignore
@@ -106,10 +114,14 @@ export async function verificarAtualizacaoOpenEBD(
     let downloadUrl = releaseUrl;
 
     if (isAndroidRuntime()) {
-      const apkSigned = assets.find((a) => a.name?.toLowerCase().endsWith('-signed.apk'));
+      const apkRelease = assets.find(
+        (a) =>
+          a.name?.toLowerCase().endsWith('.apk') &&
+          !a.name.toLowerCase().includes('debug'),
+      );
       const apkAny = assets.find((a) => a.name?.toLowerCase().endsWith('.apk'));
       downloadUrl =
-        apkSigned?.browser_download_url || apkAny?.browser_download_url || releaseUrl;
+        apkRelease?.browser_download_url || apkAny?.browser_download_url || releaseUrl;
     } else if (typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent)) {
       const exe = assets.find((a) => a.name?.toLowerCase().endsWith('.exe'));
       downloadUrl = exe?.browser_download_url || releaseUrl;
@@ -125,13 +137,17 @@ export async function verificarAtualizacaoOpenEBD(
     try {
       localStorage.setItem(
         CHECK_CACHE_KEY,
-        JSON.stringify({ checkedAt: Date.now(), info } satisfies CachedUpdateResult),
+        JSON.stringify({
+          checkedAt: Date.now(),
+          appVersion: APP_VERSION,
+          info,
+        } satisfies CachedUpdateResult),
       );
     } catch {
       // ignore
     }
 
-    if (foiDispensada(info.novaVersao)) return null;
+    if (!force && foiDispensada(info.novaVersao)) return null;
     return info;
   } catch {
     return null;
