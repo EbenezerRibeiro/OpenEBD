@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import { avisarTema } from './android.ts';
+
 export type ThemePreference = 'light' | 'dark' | 'system';
 
 const THEME_STORAGE_KEY = 'openebd_theme';
@@ -24,6 +27,11 @@ export function applyTheme(pref: ThemePreference): 'light' | 'dark' {
   const effective = resolveEffectiveTheme(pref);
   if (typeof document !== 'undefined') {
     document.documentElement.setAttribute('data-theme', effective);
+    // Mesma cor do topo do app, para a barra de status não destoar.
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', effective === 'dark' ? '#16161A' : '#FFFFFF');
+    avisarTema(effective === 'dark');
   }
   try {
     localStorage.setItem(THEME_STORAGE_KEY, pref);
@@ -48,6 +56,17 @@ export function initTheme(): void {
       }
     });
   }
+}
+
+/** Tema em uso e a ação de alternar, sempre em dia com as outras telas. */
+export function useTemaEfetivo(): ['light' | 'dark', () => void] {
+  const [tema, setTema] = useState(() => resolveEffectiveTheme(getStoredTheme()));
+  useEffect(() => {
+    const atualizar = () => setTema(resolveEffectiveTheme(getStoredTheme()));
+    window.addEventListener('openebd:theme-changed', atualizar);
+    return () => window.removeEventListener('openebd:theme-changed', atualizar);
+  }, []);
+  return [tema, toggleLightDark];
 }
 
 export function toggleLightDark(): 'light' | 'dark' {

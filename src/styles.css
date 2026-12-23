@@ -196,15 +196,107 @@ body {
 
 /* Android 15 (API 35) Edge-to-Edge & iOS Safe Area insets */
 .safe-top {
-  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px), var(--margem-topo, 0px));
 }
 
 .safe-bottom {
-  padding-bottom: max(0.625rem, env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(0.625rem, env(safe-area-inset-bottom, 0px), var(--margem-base, 0px));
+}
+
+/* Telas sem barra própria: nada fica sob a barra de gestos. */
+.borda-sistema {
+  padding-bottom: calc(2.5rem + max(env(safe-area-inset-bottom, 0px), var(--margem-base, 0px)));
 }
 
 @media (max-width: 767px) {
   .main-mobile-safe-pad {
-    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(6.5rem + max(env(safe-area-inset-bottom, 0px), var(--margem-base, 0px)));
+  }
+}
+
+/* ---- Toque: comportamento de app, não de página ---- */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+button,
+a,
+select,
+label,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@layer base {
+  @media (pointer: coarse) {
+    button:active:not(:disabled) {
+      scale: 0.97;
+    }
+    /* Linhas de lista respondem com a cor, sem encolher. */
+    button.linha-toque:active {
+      scale: none;
+    }
+  }
+}
+
+/* Abaixo de 16px o navegador do iPhone dá zoom ao tocar no campo. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select:not(.seletor-compacto) {
+    font-size: 16px;
+  }
+}
+
+/* ---- Telas e janelas ---- */
+/* Só opacidade: transform aqui prenderia as janelas "fixed" dentro da tela. */
+.tela-entra {
+  animation: aparecer 140ms ease-out;
+}
+.janela-fundo {
+  animation: aparecer 180ms ease-out;
+}
+.janela-fundo .overflow-y-auto {
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 639px) {
+  .janela-folha {
+    animation: subir 300ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+}
+
+@media (max-width: 767px) {
+  html[data-janela-aberta] {
+    overflow: hidden;
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes subir {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tela-entra,
+  .janela-fundo,
+  .janela-folha {
+    animation: none;
   }
 }

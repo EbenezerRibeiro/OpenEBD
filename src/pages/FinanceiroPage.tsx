@@ -35,6 +35,7 @@ import { calcularTermometroClasse } from '../domain/attendance.ts';
 import { imprimirRelatorioTrimestral } from '../domain/report.ts';
 import { copyTextToClipboard } from '../utils/platform.ts';
 import { useApp } from '../context/AppContext.tsx';
+import { useSwipeToClose } from '../utils/useSwipeToClose.ts';
 
 function getHojeIso(): string {
   const d = new Date();
@@ -81,6 +82,7 @@ export function FinanceiroPage() {
 
   // Modal: Trazer saldo de caixa do trimestre anterior
   const [modalSaldoAntAberto, setModalSaldoAntAberto] = useState(false);
+  const swipeSaldo = useSwipeToClose(() => setModalSaldoAntAberto(false), modalSaldoAntAberto);
   const [trimestreOrigemId, setTrimestreOrigemId] = useState('');
   const [trazerCaixaRevistas, setTrazerCaixaRevistas] = useState(true);
   const [trazerCaixaGeral, setTrazerCaixaGeral] = useState(true);
@@ -297,8 +299,8 @@ export function FinanceiroPage() {
     <div className="flex flex-col gap-6">
       {/* Cabeçalho + Segmented Control (Layout fiel ao Stitch) */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-display-md-mobile md:text-display-lg text-on-surface">
+        <div className="hidden md:block">
+          <h1 className="font-display text-display-lg text-on-surface">
             Livraria & Finanças
           </h1>
           <p className="hidden sm:block font-body text-body-sm text-on-surface-variant mt-0.5">
@@ -683,6 +685,7 @@ export function FinanceiroPage() {
                 <span className="font-label text-label-md text-on-surface-variant">Valor R$</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0.01"
                   required
@@ -1094,15 +1097,21 @@ export function FinanceiroPage() {
       {/* Modal: Trazer Saldo do Trimestre Anterior */}
       {modalSaldoAntAberto && outrosTrimestres.length > 0 && totaisTrimestreOrigem && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] sm:p-4"
-          onClick={() => setModalSaldoAntAberto(false)}
+          className="janela-fundo fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] sm:p-4"
+          onClick={swipeSaldo.fechar}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl overflow-hidden"
+            ref={swipeSaldo.sheetRef}
+            className="janela-folha w-full sm:max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl overflow-hidden"
           >
-            <div className="sm:hidden flex justify-center pt-2.5 pb-1">
-              <span className="w-10 h-1 rounded-full bg-outline-variant" />
+            <div
+              {...swipeSaldo.dragHandlers}
+              onClick={swipeSaldo.fechar}
+              className="sm:hidden flex justify-center pt-3 pb-1.5 touch-none"
+              aria-label="Arraste ou toque para fechar"
+            >
+              <span className="w-11 h-1.5 rounded-full bg-outline-variant" />
             </div>
 
             <header className="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-3">
@@ -1116,7 +1125,7 @@ export function FinanceiroPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setModalSaldoAntAberto(false)}
+                onClick={swipeSaldo.fechar}
                 aria-label="Fechar"
                 className="w-8 h-8 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0"
               >
@@ -1196,7 +1205,7 @@ export function FinanceiroPage() {
             <footer className="px-5 py-3.5 border-t border-outline-variant bg-surface-container-lowest flex items-center justify-end gap-2 safe-bottom">
               <button
                 type="button"
-                onClick={() => setModalSaldoAntAberto(false)}
+                onClick={swipeSaldo.fechar}
                 className="min-h-10 px-4 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-md"
               >
                 Cancelar

@@ -1,23 +1,53 @@
 import { useState } from 'react';
 import { CloudDownload, KeyRound, X } from 'lucide-react';
 import { decodificarConvite, type ConviteEquipePayload } from '../domain/invite.ts';
-import { sincronizarComTurso } from '../domain/turso.ts';
+import { reconciliarPosSync } from '../domain/sync.ts';
+import { normalizarTursoHttpUrl, sincronizarComTurso } from '../domain/turso.ts';
 import { calcularDatasTrimestre, criarTrimestre, isNotDeleted } from '../domain/business.ts';
 import { criarClasse } from '../domain/attendance.ts';
-import { saveAppState } from '../storage/db.ts';
 import { useApp } from '../context/AppContext.tsx';
+import { useCamadaVoltar } from '../utils/voltar.ts';
+
+function extrairServidor(url?: string): string {
+  try {
+    return url ? new URL(normalizarTursoHttpUrl(url)).host : '';
+  } catch {
+    return '';
+  }
+}
 
 export function InviteAcceptModal({
+  textoInicial = '',
   onClose,
   onAccepted,
 }: {
+  /** Link recebido de fora do app: é apenas preenchido, quem aceita é o usuário. */
+  textoInicial?: string;
   onClose: () => void;
   onAccepted: (convite: ConviteEquipePayload) => void;
 }) {
   const { state, updateState } = useApp();
-  const [texto, setTexto] = useState('');
+  useCamadaVoltar(true, onClose);
+  const [texto, setTexto] = useState(textoInicial);
+  const [pinDigitado, setPinDigitado] = useState('');
+  const [cienteEnvio, setCienteEnvio] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+
+  const lido = texto.trim() ? decodificarConvite(texto) : null;
+  const previa = lido?.success ? lido.convite : null;
+  const servidor = previa?.tursoToken ? extrairServidor(previa.tursoUrl) : '';
+  const trocaServidor = servidor !== '' && servidor !== extrairServidor(state.byobSync?.url);
+  const qtdPessoas = state.pessoas.filter(isNotDeleted).length;
+  const temDadosLocais = state.trimestres.some(isNotDeleted) || qtdPessoas > 0;
+  const enviaDadosLocais = trocaServidor && temDadosLocais;
+  // Um convite não pode servir de atalho para o PIN já configurado neste aparelho.
+  const pinExigido =
+    previa?.cargo === 'secretaria' || trocaServidor
+      ? (state.igreja.pinSecretaria ?? state.igreja.pinProfessores)
+      : previa
+        ? state.igreja.pinProfessores
+        : undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,16 +60,25 @@ export function InviteAcceptModal({
     }
 
     const convite = decoded.convite;
+    if (pinExigido && pinDigitado !== pinExigido) {
+      setPinDigitado('');
+      setErro('PIN incorreto. Digite o PIN configurado neste aparelho.');
+      return;
+    }
+    if (enviaDadosLocais && !cienteEnvio) {
+      setErro('Confirme o envio dos dados deste aparelho para continuar.');
+      return;
+    }
     setCarregando(true);
 
     try {
-      let nextState = {
-        ...state,
-        igreja: {
-          ...state.igreja,
-          nome: convite.igreja || state.igreja.nome,
-        },
-      };
+      let nextState = state;
+      if (!temDadosLocais) {
+        nextState = {
+          ...nextState,
+          igreja: { ...nextState.igreja, nome: convite.igreja || state.igreja.nome },
+        };
+      }
 
       // Se o convite incluir credenciais Turso, já baixa os dados da igreja automaticamente
       if (convite.tursoUrl && convite.tursoToken) {
@@ -90,8 +129,8 @@ export function InviteAcceptModal({
         };
       }
 
-      await saveAppState(nextState);
-      await updateState(() => nextState);
+      const recebido = nextState;
+      await updateState((atual) => reconciliarPosSync(state, atual, recebido));
       onAccepted(convite);
     } finally {
       setCarregando(false);
@@ -100,7 +139,7 @@ export function InviteAcceptModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 backdrop-blur-[2px] px-4"
+      className="janela-fundo fixed inset-0 z-50 flex items-center justify-center bg-black/25 backdrop-blur-[2px] px-4"
       onClick={onClose}
     >
       <form
@@ -138,11 +177,63 @@ export function InviteAcceptModal({
           value={texto}
           onChange={(e) => {
             setErro(null);
+            setCienteEnvio(false);
             setTexto(e.target.value);
           }}
           placeholder="Cole aqui a mensagem do WhatsApp ou o código openebd://convite?data=..."
           className="w-full rounded-xl border border-outline-variant bg-surface-container-low p-3 font-mono text-label-sm text-on-surface focus:border-apple-blue focus:outline-none"
         />
+
+        {previa && (
+          <dl className="rounded-xl bg-surface-container-low border border-outline-variant px-3.5 py-3 font-body text-body-sm text-on-surface flex flex-col gap-1">
+            <div>
+              <dt className="inline text-on-surface-variant">Igreja: </dt>
+              <dd className="inline break-words">{previa.igreja}</dd>
+            </div>
+            <div>
+              <dt className="inline text-on-surface-variant">Acesso: </dt>
+              <dd className="inline">
+                {previa.nome} ({previa.cargo === 'secretaria' ? 'Secretaria' : 'Professor'})
+              </dd>
+            </div>
+            {servidor && (
+              <div>
+                <dt className="inline text-on-surface-variant">Servidor dos dados: </dt>
+                <dd className="inline break-all font-mono text-label-sm">{servidor}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+
+        {enviaDadosLocais && (
+          <label className="flex items-start gap-2.5 rounded-xl bg-warning-container text-on-warning-container px-3.5 py-3 font-body text-body-sm cursor-pointer">
+            <input
+              type="checkbox"
+              checked={cienteEnvio}
+              onChange={(e) => setCienteEnvio(e.target.checked)}
+              className="mt-1 shrink-0"
+            />
+            <span>
+              Os dados deste aparelho ({qtdPessoas} pessoa(s), pedidos, finanças e PINs) serão
+              enviados para <strong className="break-all">{servidor}</strong>. Só continue se o
+              convite veio da sua igreja.
+            </span>
+          </label>
+        )}
+
+        {pinExigido && (
+          <input
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={4}
+            value={pinDigitado}
+            onChange={(e) => setPinDigitado(e.target.value.replace(/\D/g, ''))}
+            aria-label="PIN deste aparelho"
+            placeholder="PIN deste aparelho"
+            className="w-full min-h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-low font-mono text-body-md text-on-surface"
+          />
+        )}
 
         {erro && (
           <p className="font-label text-label-sm text-error bg-error-container/50 rounded-xl px-3 py-2">
@@ -161,7 +252,7 @@ export function InviteAcceptModal({
           </button>
           <button
             type="submit"
-            disabled={carregando || !texto.trim()}
+            disabled={carregando || !texto.trim() || (enviaDadosLocais && !cienteEnvio)}
             className="min-h-10 px-5 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-1.5 disabled:opacity-50"
           >
             <CloudDownload className="w-4 h-4" />

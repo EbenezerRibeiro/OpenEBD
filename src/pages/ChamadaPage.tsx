@@ -38,6 +38,7 @@ import {
   openExternalUrl,
 } from '../utils/platform.ts';
 import { useApp } from '../context/AppContext.tsx';
+import { vibrar } from '../utils/vibrar.ts';
 import type { AppRoute } from '../components/AppShell.tsx';
 import type { PerfilAcesso } from './WelcomeProfilePage.tsx';
 
@@ -228,6 +229,7 @@ export function ChamadaPage({
 
   const setStatusPresenca = (pessoaId: string, status: 'presente' | 'falta' | 'justificado') => {
     if (somenteLeitura) return;
+    vibrar();
     const atual = getRegistro(pessoaId);
     void updateState((prev) => ({
       ...prev,
@@ -253,6 +255,7 @@ export function ChamadaPage({
 
   const toggleItem = (pessoaId: string, campo: 'trouxeBiblia' | 'trouxeRevista') => {
     if (somenteLeitura) return;
+    vibrar();
     const atual = getRegistro(pessoaId);
     const nextPresente = atual?.presente ?? true;
     const nextBiblia =
@@ -334,6 +337,7 @@ export function ChamadaPage({
   };
 
   const entregarRevistaNaChamada = (pedidoId: string, itemId: string) => {
+    vibrar();
     const agora = new Date().toISOString();
     void updateState((prev) => ({
       ...prev,
@@ -392,6 +396,7 @@ export function ChamadaPage({
   };
 
   const handleConfirmarSalvamento = () => {
+    vibrar('sucesso');
     setChamadaSalva(true);
     setTimeout(() => setChamadaSalva(false), 2200);
   };
@@ -436,8 +441,8 @@ export function ChamadaPage({
     <div className="flex flex-col gap-5">
       {/* Header limpo estilo Stitch */}
       <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <div>
-          <h1 className="font-display text-display-md-mobile md:text-display-lg text-on-surface">
+        <div className="hidden md:block">
+          <h1 className="font-display text-display-lg text-on-surface">
             Chamada de Domingo
           </h1>
           <p className="hidden md:block font-body text-body-md text-on-surface-variant mt-0.5">
@@ -451,7 +456,7 @@ export function ChamadaPage({
               aria-label="Selecionar classe"
               value={classeId}
               onChange={(e) => setClasseId(e.target.value)}
-              className="min-h-10 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest font-label text-label-md md:text-label-lg text-on-surface truncate"
+              className="min-h-11 md:min-h-10 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest font-label text-label-md md:text-label-lg text-on-surface truncate"
             >
               {classesAtivas.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -466,7 +471,7 @@ export function ChamadaPage({
             aria-label="Data do domingo"
             value={dataDomingo}
             onChange={(e) => setDataDomingo(e.target.value)}
-            className={`min-h-10 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest font-label text-label-md text-on-surface tabular-nums ${
+            className={`w-full md:w-auto min-h-11 md:min-h-10 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest font-label text-label-md text-on-surface tabular-nums ${
               lockedClasseId ? 'col-span-2 md:w-auto' : ''
             }`}
           />
@@ -486,7 +491,7 @@ export function ChamadaPage({
             <button
               type="button"
               onClick={() => setDataDomingo(hojeISO)}
-              className="px-3 py-1 rounded-full bg-primary-container text-primary font-label text-label-sm whitespace-nowrap shrink-0 hover:opacity-90"
+              className="min-h-11 md:min-h-0 px-3 py-1 rounded-full bg-primary-container text-primary font-label text-label-sm whitespace-nowrap shrink-0 hover:opacity-90"
             >
               Hoje ({formatDataBR(hojeISO).slice(0, 5)})
             </button>
@@ -498,7 +503,7 @@ export function ChamadaPage({
                 key={dt}
                 type="button"
                 onClick={() => setDataDomingo(dt)}
-                className={`px-3 py-1 rounded-full font-label text-label-sm border whitespace-nowrap shrink-0 tabular-nums transition-colors ${
+                className={`min-h-11 md:min-h-0 px-3.5 md:px-3 py-1 rounded-full font-label text-label-sm border whitespace-nowrap shrink-0 tabular-nums transition-colors ${
                   selecionada
                     ? 'bg-primary text-on-primary border-primary'
                     : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:bg-surface-container'
@@ -555,8 +560,8 @@ export function ChamadaPage({
             <div className="px-3.5 md:px-5 py-2 border-b border-outline-variant/60 bg-surface-container-low/70 flex items-center justify-between gap-2 text-on-surface-variant font-label text-label-sm">
               <span>Nome</span>
               <div className="flex items-center gap-1.5 md:gap-2.5 shrink-0">
-                <span className="w-9 md:w-8 text-center">Bíblia</span>
-                <span className="w-9 md:w-8 text-center">Revista</span>
+                <span className="w-11 md:w-8 text-center">Bíblia</span>
+                <span className="w-11 md:w-8 text-center">Revista</span>
                 <span className="w-20 md:w-[158px] text-center">Status</span>
               </div>
             </div>
@@ -594,7 +599,7 @@ export function ChamadaPage({
                       {/* Nome + Papel + Badge Entregar revista */}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-title text-body-md md:text-title-md text-on-surface truncate">
+                          <span className="font-title text-body-md md:text-title-md text-on-surface min-w-0 break-words md:truncate">
                             {pessoa.nome}
                           </span>
                           {pendentes.length > 0 && (
@@ -607,13 +612,13 @@ export function ChamadaPage({
                                 )
                               }
                               title="Toque para marcar revista como entregue"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-container/60 text-primary font-label text-label-sm hover:bg-primary-container active:scale-95 transition-all"
+                              className="inline-flex items-center gap-1 min-h-9 md:min-h-0 whitespace-nowrap px-2.5 md:px-2 py-0.5 rounded-full bg-primary-container/60 text-primary font-label text-label-sm hover:bg-primary-container active:scale-95 transition-all"
                             >
-                              Entregar revista ✓
+                              Entregar revista<span className="hidden md:inline"> ✓</span>
                             </button>
                           )}
                         </div>
-                        <span className="font-body text-label-sm md:text-body-sm text-on-surface-variant block">
+                        <span className="font-body text-label-sm md:text-body-sm text-on-surface-variant block mt-0.5">
                           {getLabelPapelChamada(pessoa.papel)}
                           {pessoa.papel === 'professor' &&
                             pessoa.classeLecionaId &&
@@ -638,13 +643,13 @@ export function ChamadaPage({
                           title="Trouxe Bíblia"
                           aria-label={`Bíblia - ${pessoa.nome}`}
                           onClick={() => toggleItem(pessoa.id, 'trouxeBiblia')}
-                          className={`w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center transition-colors active:scale-95 ${
+                          className={`w-11 h-11 md:w-8 md:h-8 rounded-lg flex items-center justify-center transition-colors active:scale-95 ${
                             biblia
                               ? 'bg-primary-container/60 border border-primary/30 text-primary'
                               : 'bg-surface-container border border-outline-variant/60 text-on-surface-variant'
                           }`}
                         >
-                          <BookOpen className="w-[18px] h-[18px]" />
+                          <BookOpen className="w-5 h-5 md:w-[18px] md:h-[18px]" />
                         </button>
 
                         <button
@@ -652,20 +657,20 @@ export function ChamadaPage({
                           title="Trouxe Revista"
                           aria-label={`Revista - ${pessoa.nome}`}
                           onClick={() => toggleItem(pessoa.id, 'trouxeRevista')}
-                          className={`w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center transition-colors active:scale-95 ${
+                          className={`w-11 h-11 md:w-8 md:h-8 rounded-lg flex items-center justify-center transition-colors active:scale-95 ${
                             revista
                               ? 'bg-primary-container/60 border border-primary/30 text-primary'
                               : 'bg-surface-container border border-outline-variant/60 text-on-surface-variant'
                           }`}
                         >
-                          <BookOpenText className="w-[18px] h-[18px]" />
+                          <BookOpenText className="w-5 h-5 md:w-[18px] md:h-[18px]" />
                         </button>
 
                         {/* Mobile: 1 botão pill rotativo (Presente -> Falta -> Just.) igual ao Stitch Mobile! */}
                         <button
                           type="button"
                           onClick={() => alternarStatusMobile(pessoa.id, statusAtual)}
-                          className={`md:hidden w-20 py-1.5 px-2 rounded-full font-label text-label-md text-center active:scale-95 transition-all ${
+                          className={`md:hidden w-20 h-11 px-2 rounded-full font-label text-label-md text-center active:scale-95 transition-all ${
                             statusAtual === 'presente'
                               ? 'bg-success-container text-on-success-container font-semibold'
                               : statusAtual === 'justificado'
@@ -730,7 +735,7 @@ export function ChamadaPage({
                             key={motivo}
                             type="button"
                             onClick={() => setMotivoJustificativa(pessoa.id, motivo)}
-                            className={`min-h-7 px-2.5 rounded-full font-label text-label-sm border transition-colors ${
+                            className={`min-h-11 md:min-h-7 px-3.5 md:px-2.5 rounded-full font-label text-label-sm border transition-colors ${
                               reg?.justificativa === motivo
                                 ? 'bg-warning text-on-warning border-warning'
                                 : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant'
@@ -807,6 +812,7 @@ export function ChamadaPage({
                   id="oferta-mobile"
                   key={`mob-${dataDomingo}-${classeId}`}
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0"
                   disabled={somenteLeitura}
@@ -874,6 +880,7 @@ export function ChamadaPage({
                     id="oferta-desktop"
                     key={`desk-${dataDomingo}-${classeId}`}
                     type="number"
+                    inputMode="decimal"
                     step="0.01"
                     min="0"
                     disabled={somenteLeitura}
@@ -922,6 +929,7 @@ export function ChamadaPage({
               <input
                 type="text"
                 value={visNome}
+                autoCapitalize="words"
                 onChange={(e) => setVisNome(e.target.value)}
                 placeholder={
                   tipoRapido === 'visitante'

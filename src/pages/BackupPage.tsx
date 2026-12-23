@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   Check,
@@ -23,6 +23,7 @@ import {
   getDefaultGoogleClientId,
   getDefaultRedirectUri,
   isTauriRuntime,
+  liberarBackupAutomatico,
   loadGoogleDriveAuth,
   montarUrlLoginGoogleDrive,
   restaurarBackupDoGoogleDrive,
@@ -31,23 +32,25 @@ import {
   type GoogleDriveAuthState,
 } from '../domain/googleDrive.ts';
 import {
+  aplicarRestauracao,
+  migrateState,
   buildWhatsAppUrl,
   createId,
-  exportJSON,
+  exportarCopiaCompartilhavel,
+  formatDataBR,
   importJSON,
   isCatalogoAtivo,
   isNotDeleted,
 } from '../domain/business.ts';
-import { importarEMesclarPacote } from '../domain/sync.ts';
+import { importarEMesclarPacote, reconciliarPosSync } from '../domain/sync.ts';
 import {
   gerarLinkConvite,
   gerarMensagemWhatsAppConvite,
   type ConviteEquipePayload,
 } from '../domain/invite.ts';
 import { sincronizarComTurso, testarConexaoTurso } from '../domain/turso.ts';
-import { exportarFinanceiroXlsx } from '../domain/excel.ts';
-import { ExcelImportModal } from '../components/ExcelImportModal.tsx';
-import type { CargoEquipe, MembroEquipe } from '../domain/types.ts';
+import { guardarCopiaAntes, listarCopias, type CopiaLocalCompleta } from '../storage/db.ts';
+import type { AppState, CargoEquipe, MembroEquipe } from '../domain/types.ts';
 import {
   copyTextToClipboard,
   exportOrShareJson,
@@ -55,6 +58,11 @@ import {
 } from '../utils/platform.ts';
 import { useApp } from '../context/AppContext.tsx';
 import type { PerfilAcesso } from './WelcomeProfilePage.tsx';
+
+// A biblioteca de planilhas é pesada: só é carregada quando usada.
+const ExcelImportModal = lazy(() =>
+  import('../components/ExcelImportModal.tsx').then((m) => ({ default: m.ExcelImportModal })),
+);
 
 type AbaBackup = 'equipe' | 'nuvem' | 'copia';
 
@@ -74,7 +82,16 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
   const { state, trimestreAtivo, updateState } = useApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const syncInputRef = useRef<HTMLInputElement | null>(null);
-  const [abaAtiva, setAbaAtiva] = useState<AbaBackup>('equipe');
+  const [abaAtiva, setAbaAtiva] = useState<AbaBackup>(() =>
+    loadGoogleDriveAuth()?.aguardandoDecisao ? 'nuvem' : 'equipe',
+  );
+  const [restauracao, setRestauracao] = useState<{
+    origem: 'drive' | 'arquivo';
+    state: AppState;
+    geradoEm: string;
+  } | null>(null);
+  const [copias, setCopias] = useState<CopiaLocalCompleta[]>([]);
+  const [confirmarSubstituirDrive, setConfirmarSubstituirDrive] = useState(false);
   const [confirmarRemoverMembroId, setConfirmarRemoverMembroId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: 'ok' | 'err'; msg: string } | null>(null);
 
@@ -139,7 +156,10 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
     const onDriveUpdate = () => {
       const updated = loadGoogleDriveAuth();
       setDriveAuth(updated);
-      if (updated) {
+      if (updated?.aguardandoDecisao) {
+        setAbaAtiva('nuvem');
+        setFeedback(null);
+      } else if (updated) {
         setFeedback({
           tipo: 'ok',
           msg: updated.lastBackupAt
@@ -200,13 +220,23 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
       }
       setDriveAuth(res.auth);
       setDriveCodigoManual('');
-      setFeedback({ tipo: 'ok', msg: 'Google Drive conectado com sucesso!' });
+      if (!res.auth.aguardandoDecisao) {
+        setFeedback({ tipo: 'ok', msg: 'Google Drive conectado com sucesso!' });
+      }
     } finally {
       setDriveBusy(false);
     }
   };
 
   const handleBackupGoogleDriveAgora = async () => {
+    if (driveAuth?.aguardandoDecisao) {
+      if (!confirmarSubstituirDrive) {
+        setConfirmarSubstituirDrive(true);
+        return;
+      }
+      liberarBackupAutomatico();
+    }
+    setConfirmarSubstituirDrive(false);
     setDriveBusy(true);
     try {
       const res = await salvarBackupNoGoogleDrive(state);
@@ -232,15 +262,34 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
         setFeedback({ tipo: 'err', msg: res.error });
         return;
       }
-      await updateState(() => res.state, { skipCloudSync: true });
-      setFeedback({
-        tipo: 'ok',
-        msg: 'Dados restaurados com sucesso a partir do seu Google Drive!',
-      });
+      setFeedback(null);
+      setRestauracao({ origem: 'drive', state: res.state, geradoEm: res.geradoEm });
     } finally {
       setDriveBusy(false);
     }
   };
+
+  const confirmarRestauracao = async () => {
+    if (!restauracao) return;
+    const guardou = await guardarCopiaAntes(state);
+    await updateState((prev) => aplicarRestauracao(prev, restauracao.state));
+    if (restauracao.origem === 'drive') {
+      liberarBackupAutomatico();
+      setDriveAuth(loadGoogleDriveAuth());
+    }
+    setRestauracao(null);
+    void listarCopias().then(setCopias);
+    setFeedback({
+      tipo: 'ok',
+      msg: guardou
+        ? 'Cópia de segurança restaurada! Se precisar desfazer, os dados anteriores estão em Cópias Automáticas.'
+        : 'Cópia de segurança restaurada com sucesso!',
+    });
+  };
+
+  useEffect(() => {
+    if (abaAtiva === 'copia') void listarCopias().then(setCopias);
+  }, [abaAtiva]);
 
   const handleDesconectarGoogleDrive = () => {
     saveGoogleDriveAuth(null);
@@ -327,6 +376,12 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
         m.id === id ? { ...m, deletedAt: agora, updatedAt: agora } : m,
       ),
     }));
+    if (tursoConfigurado) {
+      setFeedback({
+        tipo: 'ok',
+        msg: 'Pessoa removida da lista. Para cancelar o acesso dela à nuvem, gere um novo token no painel do Turso, invalide o antigo e reenvie os convites.',
+      });
+    }
   };
 
   const handleCopiarLinkConvite = async () => {
@@ -355,7 +410,7 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
         provider: url && token ? 'turso' : 'none',
         url,
         authToken: token,
-        lastSyncAt: prev.byobSync?.lastSyncAt,
+        lastSyncAt: prev.byobSync?.url === url ? prev.byobSync.lastSyncAt : undefined,
       },
     }));
     setFeedback({
@@ -398,7 +453,9 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
         setFeedback({ tipo: 'err', msg: res.error });
         return;
       }
-      await updateState(() => res.state, { skipCloudSync: true });
+      await updateState((atual) => reconciliarPosSync(state, atual, res.state), {
+        skipCloudSync: true,
+      });
       setFeedback({
         tipo: 'ok',
         msg: res.tinhaRemoto
@@ -411,7 +468,7 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
   };
 
   const handleExport = async () => {
-    const json = exportJSON(state);
+    const json = exportarCopiaCompartilhavel(state);
     const nomeArquivo = `openebd-copia-${new Date().toISOString().slice(0, 10)}.json`;
     const modo = await exportOrShareJson(nomeArquivo, json, 'Cópia de Segurança OpenEBD');
     setFeedback({
@@ -426,10 +483,10 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
   };
 
   const handleCopiarBackup = async () => {
-    const ok = await copyTextToClipboard(exportJSON(state));
+    const ok = await copyTextToClipboard(exportarCopiaCompartilhavel(state));
     setFeedback(
       ok
-        ? { tipo: 'ok', msg: 'Cópia de segurança copiada! Você pode colar no WhatsApp ou Drive.' }
+        ? { tipo: 'ok', msg: 'Cópia de segurança copiada! Guarde em um local só seu: ela contém dados pessoais.' }
         : { tipo: 'err', msg: 'Não foi possível copiar automaticamente neste dispositivo.' },
     );
   };
@@ -444,8 +501,8 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
         setFeedback({ tipo: 'err', msg: res.error });
         return;
       }
-      await updateState(() => res.state);
-      setFeedback({ tipo: 'ok', msg: 'Cópia de segurança restaurada com sucesso!' });
+      setFeedback(null);
+      setRestauracao({ origem: 'arquivo', state: res.state, geradoEm: res.geradoEm });
     } catch {
       setFeedback({ tipo: 'err', msg: 'Falha ao ler o arquivo selecionado.' });
     } finally {
@@ -459,7 +516,13 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
       setFeedback({ tipo: 'err', msg: res.error });
       return false;
     }
-    await updateState(() => res.state);
+    await guardarCopiaAntes(state);
+    void listarCopias().then(setCopias);
+    await updateState((prev) => {
+      const atualizado = importarEMesclarPacote(prev, rawText);
+      // Um pacote recebido nunca altera nome, PIX ou PINs da igreja.
+      return atualizado.success ? { ...atualizado.state, igreja: prev.igreja } : prev;
+    });
     const { resumo } = res;
     setFeedback({
       tipo: 'ok',
@@ -517,7 +580,7 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
     return (
       <div className="flex flex-col gap-6">
         <header>
-          <h1 className="font-display text-display-md-mobile md:text-display-lg text-on-surface">
+          <h1 className="hidden md:block font-display text-display-lg text-on-surface">
             Sincronização
           </h1>
           <p className="font-body text-body-md text-on-surface-variant mt-1">
@@ -582,7 +645,7 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="font-display text-display-md-mobile md:text-display-lg text-on-surface">
+        <h1 className="hidden md:block font-display text-display-lg text-on-surface">
           Equipe & Backup
         </h1>
 
@@ -627,6 +690,46 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
         >
           {feedback.msg}
         </div>
+      )}
+
+      {restauracao && (
+        <section
+          role="alertdialog"
+          aria-labelledby="restaurar-titulo"
+          className="rounded-2xl border border-outline-variant bg-warning-container text-on-warning-container p-5 flex flex-col gap-3"
+        >
+          <h2 id="restaurar-titulo" className="font-title text-title-md">
+            Substituir os dados deste aparelho?
+          </h2>
+          <p className="font-body text-body-sm">
+            A cópia{restauracao.geradoEm ? ` de ${formatDataBR(restauracao.geradoEm.slice(0, 10))}` : ''}{' '}
+            tem {restauracao.state.pessoas.filter(isNotDeleted).length} pessoa(s),{' '}
+            {restauracao.state.pedidos.filter(isNotDeleted).length} pedido(s) e{' '}
+            {restauracao.state.chamadas.filter(isNotDeleted).length} registro(s) de chamada. Este
+            aparelho tem {state.pessoas.filter(isNotDeleted).length} pessoa(s),{' '}
+            {state.pedidos.filter(isNotDeleted).length} pedido(s) e{' '}
+            {state.chamadas.filter(isNotDeleted).length} registro(s) de chamada.
+            {tursoConfigurado
+              ? ' A versão da cópia também vai para os outros aparelhos ligados à nuvem. O que foi criado depois dela e já está na nuvem será mantido.'
+              : ' O que foi registrado depois da cópia será perdido.'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void confirmarRestauracao()}
+              className="min-h-10 px-5 rounded-full bg-primary text-on-primary font-label text-label-md"
+            >
+              Restaurar cópia
+            </button>
+            <button
+              type="button"
+              onClick={() => setRestauracao(null)}
+              className="min-h-10 px-5 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-md"
+            >
+              Cancelar
+            </button>
+          </div>
+        </section>
       )}
 
       {/* ABA 1: Equipe & Convites por QR Code / WhatsApp (Layout 2 colunas fiel ao Stitch) */}
@@ -946,7 +1049,13 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
                   className="min-h-10 px-4 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <RefreshCw className={`w-4 h-4 ${driveBusy ? 'animate-spin' : ''}`} />
-                  {driveBusy ? 'Enviando...' : 'Fazer Backup Agora'}
+                  {driveBusy
+                    ? 'Aguarde...'
+                    : confirmarSubstituirDrive
+                      ? 'Confirmar substituição'
+                      : driveAuth.aguardandoDecisao
+                        ? 'Substituir backup do Drive'
+                        : 'Fazer Backup Agora'}
                 </button>
                 <button
                   type="button"
@@ -993,6 +1102,16 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
           </div>
         )}
 
+        {driveAuth?.aguardandoDecisao && (
+          <p
+            role="status"
+            className="rounded-xl bg-warning-container text-on-warning-container px-3.5 py-3 font-body text-body-sm"
+          >
+            Esta conta do Google já tem um backup do OpenEBD. O backup automático fica pausado até
+            você escolher: restaurar esse backup ou substituí-lo pelos dados deste aparelho.
+          </p>
+        )}
+
         {driveAuth?.lastError && (
           <p className="font-label text-label-sm text-error">
             Último aviso do Drive: {driveAuth.lastError}
@@ -1011,6 +1130,7 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
               <input
                 type="text"
                 value={driveClientIdManual}
+                autoCapitalize="none"
                 onChange={(e) => setDriveClientIdManual(e.target.value)}
                 placeholder="1234567890-xxxx.apps.googleusercontent.com"
                 className="w-full min-h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-low font-mono text-label-sm"
@@ -1022,6 +1142,7 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
                 <input
                   type="text"
                   value={driveCodigoManual}
+                  autoCapitalize="none"
                   onChange={(e) => setDriveCodigoManual(e.target.value)}
                   placeholder="Se o navegador não redirecionou sozinho, cole a URL de retorno ou o código aqui"
                   className="flex-1 min-h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-low font-mono text-label-sm"
@@ -1095,6 +1216,7 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
             <input
               type="text"
               value={tursoUrl}
+              autoCapitalize="none"
               onChange={(e) => setTursoUrl(e.target.value)}
               placeholder="Database URL (ex.: libsql://openebd-igreja.turso.io)"
               className="w-full min-h-11 px-3.5 rounded-xl border border-outline-variant bg-surface-container-low font-mono text-label-md"
@@ -1190,7 +1312,12 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
                   type="button"
                   disabled={!trimestreExcelAlvo}
                   onClick={() =>
-                    trimestreExcelAlvo && exportarFinanceiroXlsx(state, trimestreExcelAlvo)
+                    trimestreExcelAlvo &&
+                    void import('../domain/excel.ts')
+                      .then((m) => m.exportarFinanceiroXlsx(state, trimestreExcelAlvo))
+                      .catch(() =>
+                        setFeedback({ tipo: 'err', msg: 'Não foi possível gerar a planilha.' }),
+                      )
                   }
                   className="min-h-11 px-4 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-md inline-flex items-center justify-center gap-1.5 hover:bg-surface-container active:scale-95 transition-all disabled:opacity-45"
                 >
@@ -1268,7 +1395,7 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
           Cópia de Segurança (Backup)
         </h2>
         <p className="font-body text-body-md text-on-surface-variant">
-          Todos os dados ficam salvos neste dispositivo. Guarde uma cópia regularmente no Google Drive ou no seu próprio WhatsApp.
+          Todos os dados ficam salvos neste dispositivo. Guarde uma cópia regularmente no Google Drive ou em um local só seu. O arquivo tem nomes, telefones e finanças, mas não inclui os PINs nem o acesso à nuvem.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1305,6 +1432,50 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
         </div>
       </section>
 
+      {/* Cópias automáticas guardadas neste aparelho */}
+      <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4">
+        <h2 className="font-headline text-headline-md text-on-surface">Cópias Automáticas</h2>
+        <p className="font-body text-body-md text-on-surface-variant">
+          O app guarda uma cópia por dia, dos últimos 7 dias com uso, e outra antes de cada importação ou restauração. Elas ficam só neste aparelho: se ele for perdido, elas também serão.
+        </p>
+        {copias.length === 0 ? (
+          <p className="font-body text-label-md text-on-surface-variant">Nenhuma cópia guardada ainda.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-outline-variant">
+            {copias.map((c) => (
+              <li key={c.id} className="py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-label text-label-md text-on-surface tabular-nums">
+                    {formatarHoraSync(c.criadoEm)}
+                  </p>
+                  <p className="font-body text-label-sm text-on-surface-variant">
+                    {c.motivo === 'diaria' ? 'Cópia do dia' : 'Antes de importar ou restaurar'} ·{' '}
+                    {c.payload.pessoas.filter(isNotDeleted).length} pessoa(s) ·{' '}
+                    {c.payload.chamadas.filter(isNotDeleted).length} chamada(s)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Restaurar cópia de ${formatarHoraSync(c.criadoEm)}`}
+                  onClick={() => {
+                    setFeedback(null);
+                    setRestauracao({
+                      origem: 'arquivo',
+                      state: migrateState(c.payload),
+                      geradoEm: c.criadoEm,
+                    });
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="min-h-11 px-4 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-md shrink-0 hover:bg-surface-container"
+                >
+                  Restaurar
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       {/* 5. Página Pública de Pedidos */}
       <section className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 flex flex-col gap-4">
         <div className="flex items-center gap-3">
@@ -1332,12 +1503,16 @@ export function BackupPage({ perfil = 'secretaria' }: { perfil?: PerfilAcesso })
       </section>
         </>
       )}
-        <ExcelImportModal
-          open={excelModo !== null}
-          modo={excelModo ?? 'pessoas'}
-          trimestre={trimestreExcelAlvo}
-          onClose={() => setExcelModo(null)}
-        />
+      {excelModo && (
+        <Suspense fallback={null}>
+          <ExcelImportModal
+            open
+            modo={excelModo}
+            trimestre={trimestreExcelAlvo}
+            onClose={() => setExcelModo(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

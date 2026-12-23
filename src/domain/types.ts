@@ -20,6 +20,8 @@ export interface ConfigIgreja {
   whatsappSecretaria: string;
   pinSecretaria?: string;
   pinProfessores?: string;
+  /** Última edição dos dados da igreja (decide qual aparelho vence na sincronização). */
+  updatedAt?: string;
 }
 
 export interface Trimestre {
@@ -36,6 +38,8 @@ export interface Trimestre {
   createdAt: string;
   updatedAt?: string;
   deletedAt?: string | null;
+  /** Trimestre que ficou no lugar deste, quando dois iguais foram unidos. */
+  unidoEm?: string;
 }
 
 export interface ClasseEBD {
@@ -75,6 +79,8 @@ export interface CatalogoItem {
   createdAt: string;
   updatedAt?: string;
   deletedAt?: string | null;
+  /** Revista que ficou no lugar desta, quando dois trimestres iguais foram unidos. */
+  unidoEm?: string;
 }
 
 export interface PedidoItem {
@@ -196,10 +202,9 @@ export interface MembroEquipe {
 }
 
 export interface ByobSyncConfig {
-  provider: 'none' | 'turso' | 'supabase';
+  provider: 'none' | 'turso';
   url: string;
   authToken?: string;
-  anonKey?: string;
   lastSyncAt?: string;
 }
 
@@ -327,6 +332,8 @@ export interface MicroPacoteDomingo {
   schemaVersion: number;
   exportadoEm: string;
   trimestreId: string;
+  /** Ausente em pacotes de versões anteriores. */
+  trimestre?: Trimestre;
   dataDomingo: string;
   classeId?: string;
   classes: ClasseEBD[];

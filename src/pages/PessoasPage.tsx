@@ -59,10 +59,8 @@ function getBadgePapelClass(papel: PapelPessoa): string {
 }
 
 export function PessoasPage({
-  onPedirRevistas: _onPedirRevistas,
   lockedClasseId,
 }: {
-  onPedirRevistas: (pessoaId: string) => void;
   lockedClasseId?: string | null;
 }) {
   const { state, updateState } = useApp();
@@ -77,7 +75,7 @@ export function PessoasPage({
   const [filtroClasseId, setFiltroClasseId] = useState(lockedClasseId || 'todas');
   const [filtroPapel, setFiltroPapel] = useState<'todos' | PapelPessoa>('todos');
   const [filtroSheetAberto, setFiltroSheetAberto] = useState(false);
-  const swipeFiltro = useSwipeToClose(() => setFiltroSheetAberto(false));
+  const swipeFiltro = useSwipeToClose(() => setFiltroSheetAberto(false), filtroSheetAberto);
 
   // Formulário lateral Desktop (Novo cadastro rápido)
   const [novoNome, setNovoNome] = useState('');
@@ -94,11 +92,11 @@ export function PessoasPage({
   const [msgPessoa, setMsgPessoa] = useState<Pessoa | null>(null);
   const [msgTexto, setMsgTexto] = useState('');
   const [msgCopiada, setMsgCopiada] = useState(false);
-  const swipeMsg = useSwipeToClose(() => setMsgPessoa(null));
+  const swipeMsg = useSwipeToClose(() => setMsgPessoa(null), msgPessoa !== null);
 
   // Popup 3: Ação Lápis / + Nova Pessoa Mobile (Editar ou Criar Pessoa)
   const [modalPessoaAberto, setModalPessoaAberto] = useState(false);
-  const swipePessoa = useSwipeToClose(() => setModalPessoaAberto(false));
+  const swipePessoa = useSwipeToClose(() => setModalPessoaAberto(false), modalPessoaAberto);
   const [editandoPessoa, setEditandoPessoa] = useState<Pessoa | null>(null);
   const [modalNome, setModalNome] = useState('');
   const [modalWhatsapp, setModalWhatsapp] = useState('');
@@ -326,9 +324,9 @@ export function PessoasPage({
   return (
     <div className="flex flex-col gap-5">
       {/* Header + Segmented Control (Pessoas | Classes) */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-display-md-mobile md:text-display-lg text-on-surface">
+      <header className={`${classeTravadaNome ? 'hidden md:flex' : 'flex'} flex-col sm:flex-row sm:items-center justify-between gap-4`}>
+        <div className="hidden md:block">
+          <h1 className="font-display text-display-lg text-on-surface">
             {classeTravadaNome ? `Pessoas · ${classeTravadaNome}` : 'Pessoas & Classes'}
           </h1>
           <p className="hidden sm:block font-body text-body-sm text-on-surface-variant mt-0.5">
@@ -394,6 +392,7 @@ export function PessoasPage({
                     type="text"
                     required
                     value={novoNome}
+                    autoCapitalize="words"
                     onChange={(e) => setNovoNome(e.target.value)}
                     placeholder="Ex.: Maria Aparecida"
                     className="w-full min-h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest font-body text-body-md text-on-surface"
@@ -527,6 +526,7 @@ export function PessoasPage({
                   <Search className="w-4 h-4 text-on-surface-variant mr-2.5 shrink-0" />
                   <input
                     type="search"
+                    enterKeyHint="search"
                     value={busca}
                     onChange={(e) => setBusca(e.target.value)}
                     placeholder="Buscar por nome ou WhatsApp..."
@@ -937,17 +937,17 @@ export function PessoasPage({
       {/* POPUP 2: Ação Mensagem — Enviar WhatsApp */}
       {msgPessoa && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] sm:p-4"
-          onClick={() => setMsgPessoa(null)}
+          className="janela-fundo fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] sm:p-4"
+          onClick={swipeMsg.fechar}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={swipeMsg.sheetStyle}
-            className="w-full sm:max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl overflow-hidden"
+            ref={swipeMsg.sheetRef}
+            className="janela-folha w-full sm:max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl overflow-hidden"
           >
             <div
               {...swipeMsg.dragHandlers}
-              onClick={() => setMsgPessoa(null)}
+              onClick={swipeMsg.fechar}
               className="sm:hidden flex justify-center pt-3 pb-1.5 cursor-grab active:cursor-grabbing touch-none"
               aria-label="Arraste ou toque para fechar"
             >
@@ -969,7 +969,7 @@ export function PessoasPage({
               </div>
               <button
                 type="button"
-                onClick={() => setMsgPessoa(null)}
+                onClick={swipeMsg.fechar}
                 aria-label="Fechar"
                 className="hidden sm:flex w-8 h-8 rounded-full bg-surface-container text-on-surface-variant items-center justify-center shrink-0"
               >
@@ -1042,18 +1042,18 @@ export function PessoasPage({
       {/* POPUP 3: Ação Lápis — Editar Pessoa (ou + Nova Pessoa no Mobile) */}
       {modalPessoaAberto && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] sm:p-4"
-          onClick={() => setModalPessoaAberto(false)}
+          className="janela-fundo fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] sm:p-4"
+          onClick={swipePessoa.fechar}
         >
           <form
             onSubmit={(e) => void salvarModalPessoa(e)}
             onClick={(e) => e.stopPropagation()}
-            style={swipePessoa.sheetStyle}
-            className="w-full sm:max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl overflow-hidden"
+            ref={swipePessoa.sheetRef}
+            className="janela-folha w-full sm:max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl overflow-hidden"
           >
             <div
               {...swipePessoa.dragHandlers}
-              onClick={() => setModalPessoaAberto(false)}
+              onClick={swipePessoa.fechar}
               className="sm:hidden flex justify-center pt-3 pb-1.5 cursor-grab active:cursor-grabbing touch-none"
               aria-label="Arraste ou toque para fechar"
             >
@@ -1069,7 +1069,7 @@ export function PessoasPage({
               </h2>
               <button
                 type="button"
-                onClick={() => setModalPessoaAberto(false)}
+                onClick={swipePessoa.fechar}
                 aria-label="Fechar"
                 className="hidden sm:flex w-8 h-8 rounded-full bg-surface-container text-on-surface-variant items-center justify-center shrink-0"
               >
@@ -1086,6 +1086,7 @@ export function PessoasPage({
                   type="text"
                   required
                   value={modalNome}
+                  autoCapitalize="words"
                   onChange={(e) => setModalNome(e.target.value)}
                   className="w-full min-h-11 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest font-body text-body-md text-on-surface"
                 />
@@ -1222,7 +1223,7 @@ export function PessoasPage({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setModalPessoaAberto(false)}
+                  onClick={swipePessoa.fechar}
                   className="min-h-10 px-4 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-md"
                 >
                   Cancelar
@@ -1242,18 +1243,18 @@ export function PessoasPage({
       {/* Bottom Sheet de Filtros (Mobile — padrão Pedidos) */}
       {filtroSheetAberto && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 backdrop-blur-[2px]"
-          onClick={() => setFiltroSheetAberto(false)}
+          className="janela-fundo fixed inset-0 z-50 flex items-end justify-center bg-black/35 backdrop-blur-[2px]"
+          onClick={swipeFiltro.fechar}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={swipeFiltro.sheetStyle}
-            className="w-full max-w-md max-h-[85dvh] bg-surface-container-lowest rounded-t-3xl border-t border-outline-variant shadow-xl px-5 pb-5 pt-2 safe-bottom flex flex-col gap-4 overflow-y-auto"
+            ref={swipeFiltro.sheetRef}
+            className="janela-folha w-full max-w-md max-h-[85dvh] bg-surface-container-lowest rounded-t-3xl border-t border-outline-variant shadow-xl px-5 pb-5 pt-2 safe-bottom flex flex-col gap-4 overflow-y-auto"
           >
             <button
               type="button"
               aria-label="Arraste ou toque para fechar"
-              onClick={() => setFiltroSheetAberto(false)}
+              onClick={swipeFiltro.fechar}
               {...swipeFiltro.dragHandlers}
               className="w-full flex justify-center pt-1 pb-2 cursor-grab active:cursor-grabbing touch-none shrink-0"
             >
@@ -1265,7 +1266,7 @@ export function PessoasPage({
               <button
                 type="button"
                 aria-label="Fechar filtros"
-                onClick={() => setFiltroSheetAberto(false)}
+                onClick={swipeFiltro.fechar}
                 className="hidden sm:flex w-8 h-8 rounded-full bg-surface-container text-on-surface-variant items-center justify-center"
               >
                 <X className="w-4 h-4" />
@@ -1353,7 +1354,7 @@ export function PessoasPage({
               </button>
               <button
                 type="button"
-                onClick={() => setFiltroSheetAberto(false)}
+                onClick={swipeFiltro.fechar}
                 className="flex-1 h-11 rounded-xl bg-primary text-on-primary font-label text-label-lg"
               >
                 Aplicar Filtros

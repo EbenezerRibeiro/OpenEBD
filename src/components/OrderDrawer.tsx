@@ -27,6 +27,7 @@ import {
 } from '../domain/attendance.ts';
 import { copyTextToClipboard, openExternalUrl } from '../utils/platform.ts';
 import { useSwipeToClose } from '../utils/useSwipeToClose.ts';
+import { useCamadaVoltar } from '../utils/voltar.ts';
 import type { FormaPagamento, Pedido, StatusPagamento, WhatsappMsgTipo } from '../domain/types.ts';
 import { useApp } from '../context/AppContext.tsx';
 
@@ -38,11 +39,12 @@ export function OrderDrawer({
   onClose: () => void;
 }) {
   const { state, trimestreAtivo, updateState } = useApp();
-  const { dragHandlers, sheetStyle } = useSwipeToClose(onClose);
+  const { dragHandlers, sheetRef, fechar } = useSwipeToClose(onClose, pedido !== null);
   const [msgTipo, setMsgTipo] = useState<WhatsappMsgTipo>('confirmacao');
   const [mensagem, setMensagem] = useState('');
   const [msgCopiada, setMsgCopiada] = useState(false);
   const [modoEdicao, setModoEdicao] = useState(false);
+  useCamadaVoltar(modoEdicao && pedido !== null, () => setModoEdicao(false));
   const [confirmAcaoPerigosa, setConfirmAcaoPerigosa] = useState(false);
 
   const [editNome, setEditNome] = useState('');
@@ -166,7 +168,7 @@ export function OrderDrawer({
       ...prev,
       pedidos: prev.pedidos.map((p) =>
         p.id === pedido.id
-          ? { ...p, ultimaMensagemEm: agora, ultimaMensagemTipo: msgTipo }
+          ? { ...p, ultimaMensagemEm: agora, ultimaMensagemTipo: msgTipo, atualizadoEm: agora }
           : p,
       ),
     }));
@@ -286,19 +288,19 @@ export function OrderDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-stretch justify-end bg-black/30 backdrop-blur-[2px]"
-      onClick={onClose}
+      className="janela-fundo fixed inset-0 z-50 flex items-end sm:items-stretch justify-end bg-black/30 backdrop-blur-[2px]"
+      onClick={fechar}
     >
       <aside
         aria-labelledby="drawer-family-title"
-        style={sheetStyle}
-        className="w-full sm:w-[460px] bg-surface-container-lowest max-h-[92dvh] sm:max-h-none sm:h-full rounded-t-3xl sm:rounded-none border-t sm:border-t-0 sm:border-l border-outline-variant shadow-2xl flex flex-col overflow-hidden"
+        ref={sheetRef}
+        className="janela-folha w-full sm:w-[460px] bg-surface-container-lowest max-h-[92dvh] sm:max-h-none sm:h-full rounded-t-3xl sm:rounded-none border-t sm:border-t-0 sm:border-l border-outline-variant shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag Handle Mobile (puxe para baixo ou toque para fechar) */}
         <div
           {...dragHandlers}
-          onClick={onClose}
+          onClick={fechar}
           className="sm:hidden flex justify-center pt-3 pb-1.5 cursor-grab active:cursor-grabbing touch-none"
           aria-label="Arraste ou toque para fechar"
         >
@@ -326,7 +328,7 @@ export function OrderDrawer({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={fechar}
             aria-label="Fechar"
             className="hidden sm:inline-flex p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors shrink-0"
           >
@@ -375,6 +377,7 @@ export function OrderDrawer({
                 type="text"
                 required
                 value={editNome}
+                autoCapitalize="words"
                 onChange={(e) => setEditNome(e.target.value)}
                 placeholder="Nome do responsável *"
                 className="w-full min-h-10 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest font-body text-body-sm text-on-surface"
@@ -654,6 +657,7 @@ export function OrderDrawer({
                 <input
                   id="partial-amount"
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0"
                   value={valorParcialStr}

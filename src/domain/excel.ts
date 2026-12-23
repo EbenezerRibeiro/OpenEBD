@@ -59,10 +59,13 @@ function parseFormaPagamento(raw: string): FormaPagamento {
 }
 
 function parseStatusPagamento(raw: string, forma: FormaPagamento): StatusPagamento {
-  if (forma === 'Subsidiado') return 'Subsidiado';
   const n = norm(raw);
-  if (n.includes('pago') || n === 'ok' || n === 'sim') return 'Pago';
+  if (n.includes('cancel')) return 'Cancelado';
+  if (forma === 'Subsidiado') return 'Subsidiado';
   if (n.includes('parc')) return 'Parcial';
+  // "Não pago" e "a ser pago" também contêm "pago": as negativas vêm antes.
+  if (/\b(nao|sem|falta|ser|sera|pagar|pendente|aberto)\b/.test(n)) return 'Pendente';
+  if (n.includes('pago') || n === 'ok' || n === 'sim') return 'Pago';
   if (n.includes('subsid')) return 'Subsidiado';
   return 'Pendente';
 }
@@ -292,28 +295,34 @@ export function analisarPlanilhaPedidos(
     const whatsapp = limparTelefone(getCol(row, ['whatsapp', 'telefone', 'celular']));
     const classeNome = getCol(row, ['classe', 'revista', 'turma']);
     const edicao = getCol(row, ['edicao', 'tipo']) || 'Aluno';
-    const qtdRaw = Number(getCol(row, ['quantidade', 'qtd', 'qtde']) || '1');
-    const quantidade = Number.isFinite(qtdRaw) && qtdRaw >= 1 ? Math.round(qtdRaw) : 1;
+    const quantidade = Number(
+      (getCol(row, ['quantidade', 'qtd', 'qtde']) || '1').replace(',', '.'),
+    );
+    const quantidadeValida = Number.isInteger(quantidade) && quantidade >= 1;
     const paraQuem = getCol(row, ['para quem', 'aluno', 'destinatario']);
     const formaPagamento = parseFormaPagamento(getCol(row, ['forma', 'pagamento']));
     const statusPagamento = parseStatusPagamento(getCol(row, ['status', 'situacao']), formaPagamento);
     const observacao = getCol(row, ['observacao', 'obs']);
 
-    if (!responsavelNome || !classeNome) {
+    if (!responsavelNome || !classeNome || !quantidadeValida) {
       linhas.push({
         linha: linhaNum,
         responsavelNome,
         whatsapp,
         classeNome,
         edicao,
-        quantidade,
+        quantidade: quantidadeValida ? quantidade : 0,
         paraQuem,
         formaPagamento,
         statusPagamento,
         observacao,
         precoVendaUnitario: 0,
         status: 'invalido',
-        motivo: !responsavelNome ? 'Responsável em branco' : 'Classe/Revista em branco',
+        motivo: !responsavelNome
+          ? 'Responsável em branco'
+          : !classeNome
+            ? 'Classe/Revista em branco'
+            : 'Quantidade inválida',
       });
       return;
     }

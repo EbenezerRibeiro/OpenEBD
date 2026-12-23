@@ -1,5 +1,22 @@
-import { migrateState, SCHEMA_VERSION } from './business.ts';
-import type { AppState, MicroPacoteDomingo, MicroPacoteEntrega } from './types.ts';
+import {
+  chaveChamada,
+  chaveOferta,
+  deduplicarPorChave,
+  filtrarRegistrosValidos,
+  migrateState,
+  SCHEMA_VERSION,
+  unificarTrimestres,
+} from './business.ts';
+import { trimestreParaData } from './trimestres.ts';
+import type {
+  AppState,
+  ChamadaRegistro,
+  ConfigIgreja,
+  MicroPacoteDomingo,
+  MicroPacoteEntrega,
+  OfertaDomingo,
+  Trimestre,
+} from './types.ts';
 
 function toTimestamp(iso?: string): number {
   if (!iso) return 0;
@@ -82,6 +99,7 @@ export function exportarMicroPacoteDomingo(
     schemaVersion: SCHEMA_VERSION,
     exportadoEm: new Date().toISOString(),
     trimestreId,
+    trimestre: state.trimestres.find((t) => t.id === trimestreId),
     dataDomingo,
     classeId,
     classes: classesFiltradas,
@@ -92,6 +110,65 @@ export function exportarMicroPacoteDomingo(
   };
 
   return JSON.stringify(pacote, null, 2);
+}
+
+function mesclarIgreja(local: AppState, remoto: AppState): ConfigIgreja {
+  // Data no futuro (relógio errado ou arquivo adulterado) venceria toda correção posterior.
+  const limite = Date.now() + 24 * 60 * 60 * 1000;
+  const instante = (iso?: string) => {
+    const ts = toTimestamp(iso);
+    return ts > limite ? 0 : ts;
+  };
+  const tsLocal = instante(local.igreja.updatedAt);
+  const tsRemoto = instante(remoto.igreja.updatedAt);
+  // A edição mais recente vence por inteiro, o que também propaga a remoção de um PIN.
+  if (tsLocal !== tsRemoto) return tsRemoto > tsLocal ? remoto.igreja : local.igreja;
+
+  // Dados de versões antigas, sem data própria.
+  const localEhPadrao =
+    !local.igreja.nome ||
+    local.igreja.nome === 'Minha Igreja EBD' ||
+    local.trimestres.length === 0;
+  const remotoMaisRecente = toTimestamp(remoto.updatedAt) > toTimestamp(local.updatedAt);
+  const remotoTemIgreja =
+    Boolean(remoto.igreja.nome) && remoto.igreja.nome !== 'Minha Igreja EBD';
+  const [vence, perde] =
+    (localEhPadrao || remotoMaisRecente) && remotoTemIgreja
+      ? [remoto.igreja, local.igreja]
+      : [local.igreja, remoto.igreja];
+  return {
+    ...perde,
+    ...vence,
+    chavePix: vence.chavePix || perde.chavePix,
+    whatsappSecretaria: vence.whatsappSecretaria || perde.whatsappSecretaria,
+    pinSecretaria: vence.pinSecretaria ?? perde.pinSecretaria,
+    pinProfessores: vence.pinProfessores ?? perde.pinProfessores,
+  };
+}
+
+/**
+ * Junta o resultado de uma sincronização ao estado atual, preservando o que o usuário
+ * editou enquanto a rede respondia.
+ */
+export function reconciliarPosSync(
+  base: AppState,
+  atual: AppState,
+  sincronizado: AppState,
+): AppState {
+  if (atual === base) return sincronizado;
+  const res = importarEMesclarPacote(atual, JSON.stringify(sincronizado));
+  if (!res.success) return atual;
+  // Compara os valores: cada sincronização recria o objeto só para atualizar a data.
+  const mesmaConexao =
+    atual.byobSync?.provider === base.byobSync?.provider &&
+    atual.byobSync?.url === base.byobSync?.url &&
+    atual.byobSync?.authToken === base.byobSync?.authToken;
+  return {
+    ...res.state,
+    igreja: atual.igreja === base.igreja ? sincronizado.igreja : res.state.igreja,
+    // Se a conexão foi trocada ou removida no meio do caminho, a escolha do usuário vale.
+    byobSync: mesmaConexao ? sincronizado.byobSync : atual.byobSync,
+  };
 }
 
 export interface ResultadoMergeSync {
@@ -119,10 +196,40 @@ export function importarEMesclarPacote(
 
     if (parsed.tipo === 'openebd-micro-pacote') {
       const pkg = parsed as MicroPacoteDomingo;
-      const classes = mesclarPorLWW(stateAtual.classes, pkg.classes ?? []);
-      const pessoas = mesclarPorLWW(stateAtual.pessoas, pkg.pessoas ?? []);
-      const chamadas = mesclarPorLWW(stateAtual.chamadas, pkg.chamadas ?? []);
-      const ofertas = mesclarPorLWW(stateAtual.ofertas, pkg.ofertas ?? []);
+      const classes = mesclarPorLWW(stateAtual.classes, filtrarRegistrosValidos(pkg.classes));
+      const pessoas = mesclarPorLWW(stateAtual.pessoas, filtrarRegistrosValidos(pkg.pessoas));
+
+      // O aparelho do professor pode ter criado o próprio trimestre ao começar sem internet.
+      const conhecido = stateAtual.trimestres.some((t) => t.id === pkg.trimestreId);
+      const [triRecebido] = filtrarRegistrosValidos<Trimestre>([pkg.trimestre]);
+      const adicionar =
+        !conhecido && triRecebido?.id === pkg.trimestreId && !triRecebido.deletedAt;
+      const trimestres = adicionar
+        ? [...stateAtual.trimestres, { ...triRecebido!, ativo: false, unidoEm: undefined }]
+        : stateAtual.trimestres;
+      const destino =
+        conhecido || adicionar
+          ? undefined
+          : trimestreParaData(stateAtual.trimestres, String(pkg.dataDomingo ?? ''))?.id;
+      const noTrimestreLocal = <T extends { trimestreId: string }>(lista: T[]): T[] =>
+        destino
+          ? lista.map((i) => (i.trimestreId === pkg.trimestreId ? { ...i, trimestreId: destino } : i))
+          : lista;
+
+      const chamadas = deduplicarPorChave(
+        mesclarPorLWW(
+          stateAtual.chamadas,
+          noTrimestreLocal(filtrarRegistrosValidos<ChamadaRegistro>(pkg.chamadas)),
+        ),
+        chaveChamada,
+      );
+      const ofertas = deduplicarPorChave(
+        mesclarPorLWW(
+          stateAtual.ofertas,
+          noTrimestreLocal(filtrarRegistrosValidos<OfertaDomingo>(pkg.ofertas)),
+        ),
+        chaveOferta,
+      );
 
       let entregasAplicadas = 0;
       const pedidos = stateAtual.pedidos.map((ped) => {
@@ -141,15 +248,16 @@ export function importarEMesclarPacote(
         return mudou ? { ...ped, itens, atualizadoEm: new Date().toISOString() } : ped;
       });
 
-      const next: AppState = {
+      const next: AppState = unificarTrimestres({
         ...stateAtual,
         updatedAt: new Date().toISOString(),
+        trimestres,
         classes,
         pessoas,
         chamadas,
         ofertas,
         pedidos,
-      };
+      });
 
       return {
         success: true,
@@ -171,8 +279,14 @@ export function importarEMesclarPacote(
       const classes = mesclarPorLWW(stateAtual.classes, remoto.classes);
       const pessoas = mesclarPorLWW(stateAtual.pessoas, remoto.pessoas);
       const catalogo = mesclarPorLWW(stateAtual.catalogo, remoto.catalogo);
-      const chamadas = mesclarPorLWW(stateAtual.chamadas, remoto.chamadas);
-      const ofertas = mesclarPorLWW(stateAtual.ofertas, remoto.ofertas);
+      const chamadas = deduplicarPorChave(
+        mesclarPorLWW(stateAtual.chamadas, remoto.chamadas),
+        chaveChamada,
+      );
+      const ofertas = deduplicarPorChave(
+        mesclarPorLWW(stateAtual.ofertas, remoto.ofertas),
+        chaveOferta,
+      );
       const movimentacoes = mesclarPorLWW(
         stateAtual.movimentacoes ?? [],
         remoto.movimentacoes ?? [],
@@ -188,41 +302,12 @@ export function importarEMesclarPacote(
         ({ updatedAt: _u, ...rest }) => rest,
       );
 
-      const localEhPadrao =
-        !stateAtual.igreja.nome ||
-        stateAtual.igreja.nome === 'Minha Igreja EBD' ||
-        stateAtual.trimestres.length === 0;
-      const remotoMaisRecente = toTimestamp(remoto.updatedAt) > toTimestamp(stateAtual.updatedAt);
-      const remotoTemIgreja =
-        Boolean(remoto.igreja.nome) && remoto.igreja.nome !== 'Minha Igreja EBD';
-
-      const igrejaMesclada =
-        (localEhPadrao || remotoMaisRecente) && remotoTemIgreja
-          ? {
-              ...stateAtual.igreja,
-              ...remoto.igreja,
-              chavePix: remoto.igreja.chavePix || stateAtual.igreja.chavePix,
-              whatsappSecretaria:
-                remoto.igreja.whatsappSecretaria || stateAtual.igreja.whatsappSecretaria,
-              pinSecretaria: remoto.igreja.pinSecretaria ?? stateAtual.igreja.pinSecretaria,
-              pinProfessores: remoto.igreja.pinProfessores ?? stateAtual.igreja.pinProfessores,
-            }
-          : {
-              ...remoto.igreja,
-              ...stateAtual.igreja,
-              chavePix: stateAtual.igreja.chavePix || remoto.igreja.chavePix,
-              whatsappSecretaria:
-                stateAtual.igreja.whatsappSecretaria || remoto.igreja.whatsappSecretaria,
-              pinSecretaria: stateAtual.igreja.pinSecretaria ?? remoto.igreja.pinSecretaria,
-              pinProfessores: stateAtual.igreja.pinProfessores ?? remoto.igreja.pinProfessores,
-            };
-
       return {
         success: true,
-        state: {
+        state: unificarTrimestres({
           ...stateAtual,
           updatedAt: new Date().toISOString(),
-          igreja: igrejaMesclada,
+          igreja: mesclarIgreja(stateAtual, remoto),
           trimestres,
           classes,
           pessoas,
@@ -232,7 +317,7 @@ export function importarEMesclarPacote(
           ofertas,
           movimentacoes,
           equipe,
-        },
+        }),
         resumo: {
           tipo: 'backup-completo',
           classesMescladas: remoto.classes.length,

@@ -1,4 +1,4 @@
-import { exportJSON } from './business.ts';
+import { exportJSON, migrateState } from './business.ts';
 import { importarEMesclarPacote } from './sync.ts';
 import type { AppState } from './types.ts';
 
@@ -38,6 +38,16 @@ export function normalizarTursoHttpUrl(rawUrl: string): string {
   return `https://${trimmed}`;
 }
 
+/** O token e os dados só trafegam cifrados (exceção: servidor libSQL na própria máquina). */
+function conexaoSegura(httpBase: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(httpBase);
+    return protocol === 'https:' || hostname === 'localhost' || hostname === '127.0.0.1';
+  } catch {
+    return false;
+  }
+}
+
 async function executarPipelineTurso(
   url: string,
   authToken: string,
@@ -46,6 +56,9 @@ async function executarPipelineTurso(
   const httpBase = normalizarTursoHttpUrl(url);
   if (!httpBase) {
     throw new Error('URL do banco Turso inválida.');
+  }
+  if (!conexaoSegura(httpBase)) {
+    throw new Error('Use um endereço https:// ou libsql:// para o Turso.');
   }
 
   const res = await fetch(`${httpBase}/v2/pipeline`, {
@@ -167,6 +180,16 @@ export async function sincronizarComTurso(
         };
       }
       estadoFinal = merged.state;
+
+      // Ao entrar em uma nuvem que já existe, os dados da igreja (nome, PIX, PINs) são os dela:
+      // um aparelho recém-configurado não pode apagá-los para todos.
+      const anterior = stateAtual.byobSync;
+      const primeiraVez =
+        !anterior?.lastSyncAt || normalizarTursoHttpUrl(anterior.url) !== normalizarTursoHttpUrl(url);
+      const igrejaRemota = migrateState(JSON.parse(remotePayload)).igreja;
+      if (primeiraVez && igrejaRemota.nome && igrejaRemota.nome !== 'Minha Igreja EBD') {
+        estadoFinal = { ...estadoFinal, igreja: igrejaRemota };
+      }
     }
 
     const syncedAt = new Date().toISOString();

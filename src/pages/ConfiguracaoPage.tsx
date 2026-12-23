@@ -11,25 +11,29 @@ import {
   Lock,
   RefreshCw,
   Save,
-  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import {
   calcularDatasTrimestre,
   criarTrimestre,
   gerarTrimestresDoAno,
+  unificarTrimestres,
   isCatalogoAtivo,
   isNotDeleted,
   virarTrimestre,
 } from '../domain/business.ts';
-import { copyTextToClipboard, openExternalUrl } from '../utils/platform.ts';
+import {
+  copyTextToClipboard,
+  isTauriEnv,
+  openExternalUrl,
+  PAGINA_PUBLICA_URL,
+} from '../utils/platform.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { CatalogoManager } from '../components/CatalogoManager.tsx';
-import type { AppRoute } from '../components/AppShell.tsx';
 
 type AbaAjustes = 'catalogo' | 'trimestres' | 'igreja';
 
-export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) => void }) {
+export function ConfiguracaoPage() {
   const { state, trimestreAtivo, updateState } = useApp();
   const [abaAtiva, setAbaAtiva] = useState<AbaAjustes>(trimestreAtivo ? 'catalogo' : 'trimestres');
 
@@ -116,6 +120,7 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
         whatsappSecretaria: whatsappSec.replace(/\D/g, ''),
         pinSecretaria: pSec.length === 4 ? pSec : undefined,
         pinProfessores: pProf.length === 4 ? pProf : undefined,
+        updatedAt: new Date().toISOString(),
       },
     }));
     setPinSecretaria(pSec);
@@ -140,11 +145,11 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
       });
       await updateState((prev) => ({
         ...prev,
-        trimestres: [novo],
+        trimestres: [...prev.trimestres, novo],
       }));
     } else {
       await updateState((prev) =>
-        virarTrimestre(
+        unificarTrimestres(virarTrimestre(
           prev,
           {
             nome: triNome,
@@ -161,7 +166,7 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
             ativarNovo: ativarNovoTrimestre,
             finalizado: !ativarNovoTrimestre,
           },
-        ),
+        )),
       );
     }
     setShowVirada(false);
@@ -171,7 +176,11 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
     setConfirmExcluirTriId(null);
     void updateState((prev) => ({
       ...prev,
-      trimestres: prev.trimestres.map((t) => ({ ...t, ativo: t.id === id })),
+      trimestres: prev.trimestres.map((t) =>
+        t.ativo === (t.id === id)
+          ? t
+          : { ...t, ativo: t.id === id, updatedAt: new Date().toISOString() },
+      ),
     }));
   };
 
@@ -207,7 +216,7 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
     void updateState((prev) => ({
       ...prev,
       trimestres: prev.trimestres.map((t) =>
-        t.id === trimestreAtivo.id ? { ...t, finalizado: !t.finalizado } : t,
+        t.id === trimestreAtivo.id ? { ...t, finalizado: !t.finalizado, updatedAt: new Date().toISOString() } : t,
       ),
     }));
   };
@@ -223,9 +232,9 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
 
   const montarLinkPublico = (): string => {
     const origem =
-      typeof window !== 'undefined' && window.location.origin.startsWith('http')
+      !isTauriEnv() && window.location.origin.startsWith('http')
         ? `${window.location.origin}${window.location.pathname.replace(/index\.html$/, '').replace(/\/$/, '')}/public.html`
-        : 'https://openebd.app/public.html';
+        : PAGINA_PUBLICA_URL;
     const params = new URLSearchParams();
     params.set('igreja', nomeIgreja.trim() || state.igreja.nome || 'Minha Igreja EBD');
     if (trimestreLinkAlvo) params.set('tri', trimestreLinkAlvo.nome);
@@ -294,24 +303,13 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
     <div className="flex flex-col gap-5">
       {/* Header + Segmented Control (Catálogo | Trimestres | Igreja & PINs) */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-display-md-mobile md:text-display-lg text-on-surface">
+        <div className="hidden md:block">
+            <h1 className="font-display text-display-lg text-on-surface">
               Catálogo & Ajustes
             </h1>
             <p className="hidden sm:block font-body text-body-sm text-on-surface-variant mt-0.5">
               Revistas do trimestre, calendário, dados da igreja e PINs de acesso
             </p>
-          </div>
-          {onNavigate && (
-            <button
-              type="button"
-              onClick={() => onNavigate('backup')}
-              className="md:hidden min-h-9 px-3 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-sm inline-flex items-center gap-1.5 shrink-0"
-            >
-              <ShieldCheck className="w-4 h-4 text-primary" /> Backup
-            </button>
-          )}
         </div>
 
         <div
@@ -408,6 +406,7 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
                   </label>
                   <input
                     type="number"
+                    inputMode="decimal"
                     min="0"
                     max="100"
                     step="0.5"
@@ -519,6 +518,7 @@ export function ConfiguracaoPage({ onNavigate }: { onNavigate?: (r: AppRoute) =>
                     />
                     <input
                       type="number"
+                      inputMode="numeric"
                       value={triAno}
                       onChange={(e) => {
                         const novoAno = Number(e.target.value);

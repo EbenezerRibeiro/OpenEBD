@@ -135,7 +135,7 @@ function PublicOrderApp() {
   };
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface pb-28">
+    <div className="min-h-dvh bg-surface text-on-surface pb-28">
       <header className="bg-surface-container-lowest/90 backdrop-blur-md border-b border-outline-variant sticky top-0 z-20 px-4 py-3.5">
         <div className="max-w-xl mx-auto flex items-center gap-3">
           <img

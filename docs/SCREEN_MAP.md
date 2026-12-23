@@ -23,5 +23,6 @@ Aplicação **SPA** em **React 19 + TypeScript + Tailwind CSS v4**, empacotada p
 | `pessoas` | `src/pages/PessoasPage.tsx` | Gestão de classes CBAD + Cadastro Único (`aluno`, `professor`, `visitante`) com vínculo familiar (`responsavelFinanceiroId`) e atalho *"Pedir Revistas"* |
 | `financeiro` | `src/pages/FinanceiroPage.tsx` | Compra Consolidada com **Termômetro Real**, margem de segurança e desconto da editora; Prestação de Contas (Bate-Caixa) com ofertas e cópia p/ WhatsApp |
 | `configuracao` | `src/pages/ConfiguracaoPage.tsx` + `src/components/CatalogoManager.tsx` | Dados da igreja/PIX, cronograma de 3 datas-chave, desconto da editora (%), trimestre finalizado/anterior, virada inteligente e catálogo agrupado estilo Stitch |
-| `backup` | `src/pages/BackupPage.tsx` | Importação/mesclagem de micro-pacotes LWW (arquivo ou texto colado), backup completo `.json`, link da página pública e configuração BYOB (Supabase) |
+| `backup` | `src/pages/BackupPage.tsx` | Importação/mesclagem de micro-pacotes LWW (arquivo ou texto colado), backup completo `.json`, link da página pública e nuvem multi-dispositivo (Turso) |
+| `mais` | `src/pages/MaisPage.tsx` | Aba "Mais" do celular: telas fora da barra de baixo, tema e troca de perfil |
 | `public.html` | `src/public/main.tsx` | Entrada estática isolada e leve para hospedagem externa (QR Code): membro seleciona revistas e envia pedido pronto via WhatsApp |

@@ -90,20 +90,20 @@ jobs:
           echo "ANDROID_HOME=$SDK_ROOT" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> $GITHUB_ENV
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
-          echo "NDK_HOME=$SDK_ROOT/ndk/27.2.12479018" >> $GITHUB_ENV
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-37.0" "build-tools;35.0.0" "ndk;28.2.13676358"
+          echo "NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> $GITHUB_ENV
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi
 
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
 
       - run: npm ci
-      - run: npx tauri android init --ci
-      - run: npx tauri icon src/assets/openebd_logo.png
+      # O projeto Android fica no repositório (src-tauri/gen/android), com abertura e ícones próprios.
+      - run: chmod +x src-tauri/gen/android/gradlew
       - name: Build Android APK (Assinado com Keystore se configurada, senão Debug)
         shell: bash
         env:
@@ -116,7 +116,7 @@ jobs:
         run: |
           APP_VERSION=$(node -p "require('./package.json').version")
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
-            npx tauri android build --apk
+            npx tauri android build --apk --target aarch64 --target armv7
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/openebd-release.jks"
             APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
             ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
@@ -125,7 +125,7 @@ jobs:
               aligned="${apk%-unsigned.apk}-aligned.apk"
               out_dir="$(dirname "$apk")"
               signed="${out_dir}/OpenEBD_${APP_VERSION}_android.apk"
-              "$ZIPALIGN" -v -p 4 "$apk" "$aligned"
+              "$ZIPALIGN" -P 16 4 "$apk" "$aligned"
               "$APKSIGNER" sign \
                 --ks "$RUNNER_TEMP/openebd-release.jks" \
                 --ks-key-alias "$ANDROID_KEY_ALIAS" \
@@ -136,7 +136,7 @@ jobs:
               rm -f "$apk" "$aligned"
             done
           else
-            npx tauri android build --apk --debug
+            npx tauri android build --apk --debug --target aarch64 --target armv7
             for apk in src-tauri/gen/android/app/build/outputs/apk/universal/debug/*.apk; do
               [ -f "$apk" ] || continue
               mv "$apk" "$(dirname "$apk")/OpenEBD_${APP_VERSION}_android-debug.apk"

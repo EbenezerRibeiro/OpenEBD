@@ -1,4 +1,4 @@
-import { createId, formatBRL, formatDataBR, isNotDeleted, limparTelefone } from './business.ts';
+import { chaveChamada, createId, formatBRL, formatDataBR, isNotDeleted, limparTelefone } from './business.ts';
 import type {
   AlertaEvasao,
   AppState,
@@ -514,7 +514,7 @@ export function upsertChamada(
   return [
     ...chamadas,
     {
-      id: createId('ch'),
+      id: chaveChamada(input), // mesmo id em todos os aparelhos
       ...input,
       updatedAt: agora,
     },

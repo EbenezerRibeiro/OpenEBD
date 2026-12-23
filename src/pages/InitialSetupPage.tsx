@@ -19,6 +19,7 @@ import {
 import { gerarClassesPadrao } from '../domain/attendance.ts';
 import {
   isTauriRuntime,
+  liberarBackupAutomatico,
   loadGoogleDriveAuth,
   montarUrlLoginGoogleDrive,
   restaurarBackupDoGoogleDrive,
@@ -27,7 +28,7 @@ import { openExternalUrl } from '../utils/platform.ts';
 import type { ConviteEquipePayload } from '../domain/invite.ts';
 import { InviteAcceptModal } from '../components/InviteAcceptModal.tsx';
 import { useApp } from '../context/AppContext.tsx';
-import { saveAppState } from '../storage/db.ts';
+import { useCamadaVoltar } from '../utils/voltar.ts';
 
 export function InitialSetupPage({
   onFinish,
@@ -40,6 +41,7 @@ export function InitialSetupPage({
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  useCamadaVoltar(step > 1, () => setStep((s) => (s === 3 ? 2 : 1)));
   const [erro, setErro] = useState('');
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [driveBusy, setDriveBusy] = useState(false);
@@ -64,8 +66,8 @@ export function InitialSetupPage({
           setDriveBusy(false);
           return;
         }
-        await saveAppState(restored.state);
         await updateState(() => restored.state);
+        liberarBackupAutomatico();
         onFinish();
         return;
       }
@@ -183,6 +185,7 @@ export function InitialSetupPage({
         whatsappSecretaria: whatsappSec.replace(/\D/g, ''),
         pinSecretaria: pinSecretaria || undefined,
         pinProfessores: pinProfessores || undefined,
+        updatedAt: new Date().toISOString(),
       },
       trimestres: trimestresIniciais,
       classes,
@@ -202,7 +205,6 @@ export function InitialSetupPage({
         setErro(res.error);
         return;
       }
-      await saveAppState(res.state);
       await updateState(() => res.state);
       onFinish();
     } catch {
@@ -213,7 +215,7 @@ export function InitialSetupPage({
   };
 
   return (
-    <main className="min-h-screen bg-surface text-on-surface flex flex-col items-center justify-center px-4 py-10">
+    <main className="min-h-dvh bg-surface text-on-surface flex flex-col items-center justify-center px-4 pt-10 borda-sistema">
       <div className="w-full max-w-lg mx-auto flex flex-col items-center gap-6">
         <section
           aria-labelledby="onboarding-title"
@@ -390,6 +392,7 @@ export function InitialSetupPage({
                   </label>
                   <input
                     type="number"
+                    inputMode="decimal"
                     min="0"
                     max="100"
                     step="0.5"
@@ -407,6 +410,7 @@ export function InitialSetupPage({
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     value={triAno}
                     onChange={(e) => {
                       const novoAno = Number(e.target.value);

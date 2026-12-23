@@ -130,7 +130,7 @@ export function OverviewPage({ onNavigate }: { onNavigate: (r: AppRoute) => void
           <p className="font-label text-label-md text-on-surface-variant">
             {getSaudacao()} • {state.igreja.nome || 'Escola Bíblica Dominical'}
           </p>
-          <h1 className="font-display text-display-md-mobile md:text-display-lg text-on-surface">
+          <h1 className="hidden md:block font-display text-display-lg text-on-surface">
             Visão Geral
           </h1>
         </div>

@@ -17,6 +17,8 @@ export interface GoogleDriveAuthState {
   userName?: string;
   lastBackupAt?: string;
   lastError?: string;
+  /** Já havia um backup na conta: nada é enviado até o usuário escolher restaurar ou substituir. */
+  aguardandoDecisao?: boolean;
 }
 
 interface PkcePendingSession {
@@ -122,6 +124,7 @@ export function loadGoogleDriveAuth(): GoogleDriveAuthState | null {
       userName: parsed.userName,
       lastBackupAt: parsed.lastBackupAt,
       lastError: parsed.lastError,
+      aguardandoDecisao: parsed.aguardandoDecisao === true,
     };
   } catch {
     return null;
@@ -254,7 +257,9 @@ export async function concluirLoginGoogleDrive(
     }
 
     const pending = JSON.parse(rawPending) as PkcePendingSession;
-    if (extracted.state && pending.state && extracted.state !== pending.state) {
+    // Só o código puro, colado à mão, dispensa o state. Em uma URL ele é obrigatório.
+    const veioDeUrl = urlOuCodigo.includes('?');
+    if ((veioDeUrl || extracted.state) && extracted.state !== pending.state) {
       return { success: false, error: 'Validação de segurança (state) não confere. Tente novamente.' };
     }
 
@@ -293,7 +298,17 @@ export async function concluirLoginGoogleDrive(
     const expiresAt = Date.now() + Math.max(60, Number(tokens.expires_in) || 3600) * 1000 - 30000;
     const prev = loadGoogleDriveAuth();
     const userInfo = await buscarUsuarioGoogleDrive(tokens.access_token);
+    const reconexaoDaMesmaConta =
+      Boolean(prev?.lastBackupAt) &&
+      !prev?.aguardandoDecisao &&
+      Boolean(userInfo.email) &&
+      userInfo.email === prev?.userEmail;
+    // Se a consulta falhar, assume que há backup: melhor perguntar do que sobrescrever.
+    const aguardandoDecisao =
+      !reconexaoDaMesmaConta &&
+      (await localizarArquivoBackup(tokens.access_token).then(Boolean, () => true));
     const auth: GoogleDriveAuthState = {
+      aguardandoDecisao,
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token || prev?.refreshToken,
       expiresAt,
@@ -357,6 +372,12 @@ export async function garantirAccessTokenValido(
   return atualizado;
 }
 
+/** Registra que o usuário já decidiu o que fazer com o backup existente na conta. */
+export function liberarBackupAutomatico(): void {
+  const auth = loadGoogleDriveAuth();
+  if (auth?.aguardandoDecisao) saveGoogleDriveAuth({ ...auth, aguardandoDecisao: false });
+}
+
 async function localizarArquivoBackup(accessToken: string): Promise<string | null> {
   const q = encodeURIComponent(`name='${BACKUP_FILE_NAME}' and trashed=false`);
   const res = await fetch(
@@ -376,6 +397,13 @@ export async function salvarBackupNoGoogleDrive(
   const current = loadGoogleDriveAuth();
   if (!current) {
     return { success: false, error: 'Google Drive não conectado.' };
+  }
+  if (current.aguardandoDecisao) {
+    return {
+      success: false,
+      error:
+        'Já existe um backup nesta conta do Google. Em Equipe & Backup > Nuvem, escolha restaurar ou substituir.',
+    };
   }
 
   try {
@@ -423,7 +451,7 @@ export async function salvarBackupNoGoogleDrive(
 }
 
 export async function restaurarBackupDoGoogleDrive(): Promise<
-  { success: true; state: AppState } | { success: false; error: string }
+  { success: true; state: AppState; geradoEm: string } | { success: false; error: string }
 > {
   const current = loadGoogleDriveAuth();
   if (!current) {
@@ -453,7 +481,7 @@ export async function restaurarBackupDoGoogleDrive(): Promise<
     if (!parsed.success) {
       return { success: false, error: parsed.error };
     }
-    return { success: true, state: parsed.state };
+    return { success: true, state: parsed.state, geradoEm: parsed.geradoEm };
   } catch (err) {
     return {
       success: false,

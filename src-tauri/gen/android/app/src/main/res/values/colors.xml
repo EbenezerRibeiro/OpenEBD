@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Iguais ao fundo (color-surface) de src/styles.css -->
+    <color name="fundo">#F5F5F7</color>
+    <color name="fundo_logo">#FFFFFF</color>
+</resources>

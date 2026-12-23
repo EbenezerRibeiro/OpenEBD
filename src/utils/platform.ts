@@ -1,3 +1,9 @@
+/**
+ * Endereço da página pública de pedidos usado nos apps instalados, cuja origem é interna
+ * (tauri.localhost) e não abre em outros aparelhos. Use só domínios sob controle do projeto.
+ */
+export const PAGINA_PUBLICA_URL = 'https://openebd.ebenezercode.dev/public.html';
+
 export function isTauriEnv(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
