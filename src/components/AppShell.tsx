@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowLeftRight,
   ChevronsUpDown,
   ClipboardCheck,
   Cloud,
   Download,
   Home,
+  Menu,
   Moon,
   PlusCircle,
   Settings,
@@ -17,11 +19,8 @@ import {
 } from 'lucide-react';
 import logoUrl from '../assets/openebd_mark.png';
 import { diasAteDataLimite, formatDataBR, isNotDeleted } from '../domain/business.ts';
-import {
-  getStoredTheme,
-  resolveEffectiveTheme,
-  toggleLightDark,
-} from '../utils/theme.ts';
+import { useTemaEfetivo } from '../utils/theme.ts';
+import { useTecladoAberto } from '../utils/useTecladoAberto.ts';
 import { openExternalUrl } from '../utils/platform.ts';
 import {
   APP_VERSION,
@@ -40,11 +39,12 @@ export type AppRoute =
   | 'pessoas'
   | 'financeiro'
   | 'configuracao'
-  | 'backup';
+  | 'backup'
+  | 'mais';
 
 export const ALLOWED_ROUTES_BY_PROFILE: Record<PerfilAcesso, AppRoute[]> = {
   membro: ['novo-pedido'],
-  professor: ['chamada', 'pessoas', 'novo-pedido', 'backup'],
+  professor: ['chamada', 'pessoas', 'novo-pedido', 'backup', 'mais'],
   secretaria: [
     'inicio',
     'dashboard',
@@ -54,33 +54,50 @@ export const ALLOWED_ROUTES_BY_PROFILE: Record<PerfilAcesso, AppRoute[]> = {
     'financeiro',
     'configuracao',
     'backup',
+    'mais',
   ],
 };
 
-const PROFILE_LABEL: Record<PerfilAcesso, string> = {
+export const PROFILE_LABEL: Record<PerfilAcesso, string> = {
   membro: 'Modo Pedido',
   professor: 'Área do Professor',
   secretaria: 'Secretaria & Gestão',
 };
 
-interface NavItem {
+export interface NavItem {
   id: AppRoute;
   label: string;
   shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
-  showInMobileBar?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'inicio', label: 'Início', shortLabel: 'Início', icon: Home, showInMobileBar: true },
-  { id: 'dashboard', label: 'Pedidos', shortLabel: 'Pedidos', icon: ShoppingBag, showInMobileBar: true },
-  { id: 'chamada', label: 'Chamada', shortLabel: 'Chamada', icon: ClipboardCheck, showInMobileBar: true },
-  { id: 'pessoas', label: 'Pessoas & Classes', shortLabel: 'Pessoas', icon: Users, showInMobileBar: true },
-  { id: 'novo-pedido', label: 'Novo Pedido', shortLabel: 'Pedir', icon: PlusCircle, showInMobileBar: false },
-  { id: 'financeiro', label: 'Livraria & Finanças', shortLabel: 'Finanças', icon: Wallet, showInMobileBar: false },
-  { id: 'configuracao', label: 'Catálogo & Ajustes', shortLabel: 'Ajustes', icon: Settings, showInMobileBar: true },
-  { id: 'backup', label: 'Equipe & Backup', shortLabel: 'Equipe', icon: Cloud, showInMobileBar: false },
+  { id: 'inicio', label: 'Início', shortLabel: 'Início', icon: Home },
+  { id: 'dashboard', label: 'Pedidos', shortLabel: 'Pedidos', icon: ShoppingBag },
+  { id: 'chamada', label: 'Chamada', shortLabel: 'Chamada', icon: ClipboardCheck },
+  { id: 'pessoas', label: 'Pessoas & Classes', shortLabel: 'Pessoas', icon: Users },
+  { id: 'novo-pedido', label: 'Novo Pedido', shortLabel: 'Pedir', icon: PlusCircle },
+  { id: 'financeiro', label: 'Livraria & Finanças', shortLabel: 'Finanças', icon: Wallet },
+  { id: 'configuracao', label: 'Catálogo & Ajustes', shortLabel: 'Ajustes', icon: Settings },
+  { id: 'backup', label: 'Equipe & Backup', shortLabel: 'Equipe', icon: Cloud },
+  { id: 'mais', label: 'Mais', shortLabel: 'Mais', icon: Menu },
 ];
+
+/** Barra de baixo do celular. O que não está nela aparece na aba Mais. */
+const ABAS_CELULAR: Record<PerfilAcesso, AppRoute[]> = {
+  membro: [],
+  professor: ['chamada', 'pessoas', 'novo-pedido', 'mais'],
+  secretaria: ['inicio', 'dashboard', 'chamada', 'pessoas', 'mais'],
+};
+
+export function itensDaAbaMais(perfil: PerfilAcesso): NavItem[] {
+  return NAV_ITEMS.filter(
+    (i) =>
+      ALLOWED_ROUTES_BY_PROFILE[perfil].includes(i.id) &&
+      !ABAS_CELULAR[perfil].includes(i.id) &&
+      !(perfil === 'secretaria' && i.id === 'novo-pedido'),
+  );
+}
 
 const ROUTES_WITH_DEADLINE_BANNER: ReadonlyArray<AppRoute> = ['inicio'];
 
@@ -90,6 +107,7 @@ export function AppShell({
   professorClasseNome,
   onNavigate,
   onSwitchProfile,
+  onVoltar,
   children,
 }: {
   route: AppRoute;
@@ -97,20 +115,15 @@ export function AppShell({
   professorClasseNome?: string;
   onNavigate: (r: AppRoute) => void;
   onSwitchProfile?: () => void;
+  /** Volta à tela anterior; ausente quando não há para onde voltar. */
+  onVoltar?: () => void;
   children: React.ReactNode;
 }) {
   const { state, trimestreAtivo, updateState } = useApp();
-  const [temaEfetivo, setTemaEfetivo] = useState<'light' | 'dark'>(() =>
-    resolveEffectiveTheme(getStoredTheme()),
-  );
+  const [temaEfetivo, handleToggleTema] = useTemaEfetivo();
+  const tecladoAberto = useTecladoAberto();
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [checandoUpdate, setChecandoUpdate] = useState(false);
-
-  useEffect(() => {
-    const onTheme = () => setTemaEfetivo(resolveEffectiveTheme(getStoredTheme()));
-    window.addEventListener('openebd:theme-changed', onTheme);
-    return () => window.removeEventListener('openebd:theme-changed', onTheme);
-  }, []);
 
   useEffect(() => {
     let ativo = true;
@@ -138,15 +151,11 @@ export function AppShell({
     }
   };
 
-  const handleToggleTema = () => {
-    setTemaEfetivo(toggleLightDark());
-  };
-
   const diasRestantes = trimestreAtivo ? diasAteDataLimite(trimestreAtivo.dataLimitePedido) : null;
 
   const allowedRoutes = ALLOWED_ROUTES_BY_PROFILE[perfil];
   const visibleNavItems = NAV_ITEMS.filter((i) => {
-    if (!allowedRoutes.includes(i.id)) return false;
+    if (!allowedRoutes.includes(i.id) || i.id === 'mais') return false;
     // Na Secretaria Desktop, "Novo Pedido" já tem CTA pill no topo de Início e Pedidos
     if (perfil === 'secretaria' && i.id === 'novo-pedido') return false;
     return true;
@@ -180,12 +189,18 @@ export function AppShell({
     }));
   };
 
-  const mobileNavItems = visibleNavItems.filter((i) => i.showInMobileBar || perfil !== 'secretaria');
+  const abas = ABAS_CELULAR[perfil];
+  const mobileNavItems = abas.map((id) => NAV_ITEMS.find((i) => i.id === id)!);
+  const telaInterna = abas.length > 0 && !abas.includes(route);
+  // Telas internas mantêm acesa a aba de onde fazem parte.
+  const abaAtiva = !telaInterna ? route : route === 'novo-pedido' ? 'dashboard' : 'mais';
   const currentNavLabel =
-    NAV_ITEMS.find((i) => i.id === route)?.label ?? 'OpenEBD';
+    route === 'pessoas' && professorClasseNome
+      ? `Pessoas · ${professorClasseNome}`
+      : (NAV_ITEMS.find((i) => i.id === route)?.label ?? 'OpenEBD');
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-surface text-on-surface">
+    <div className="min-h-dvh flex flex-col md:flex-row bg-surface text-on-surface">
       {/* Left Clean Sidebar (256px — estilo Stitch Desktop) */}
       <aside className="hidden md:flex md:flex-col md:w-64 md:shrink-0 md:fixed md:inset-y-0 bg-surface-container-lowest border-r border-outline-variant/60 px-4 py-6 justify-between print:hidden">
         <div>
@@ -350,15 +365,26 @@ export function AppShell({
         {/* Mobile Sticky Frosted Header (limpo estilo Stitch + Safe Area Android 15) */}
         <header className="md:hidden sticky top-0 z-20 safe-top bg-surface-bright/85 backdrop-blur-xl border-b border-outline-variant/70 print:hidden">
           <div className="flex items-center justify-between gap-2 px-4 pb-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <img
-                src={logoUrl}
-                alt="Logo OpenEBD"
-                className="w-8 h-8 rounded-lg object-contain border border-outline-variant/60 bg-white shrink-0"
-              />
-              <span className="font-headline text-headline-sm font-bold tracking-tight text-on-surface truncate">
+            <div className="flex items-center gap-2.5 min-w-0 min-h-11">
+              {telaInterna && onVoltar ? (
+                <button
+                  type="button"
+                  onClick={onVoltar}
+                  aria-label="Voltar"
+                  className="w-11 h-11 -ml-2.5 -mr-1 rounded-full text-on-surface flex items-center justify-center shrink-0 active:bg-surface-container"
+                >
+                  <ArrowLeft className="w-6 h-6" />
+                </button>
+              ) : (
+                <img
+                  src={logoUrl}
+                  alt=""
+                  className="w-8 h-8 rounded-lg object-contain border border-outline-variant/60 bg-white shrink-0"
+                />
+              )}
+              <h1 className="font-headline text-headline-md text-on-surface truncate">
                 {currentNavLabel}
-              </span>
+              </h1>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -368,7 +394,7 @@ export function AppShell({
                     aria-label="Selecionar trimestre ativo"
                     value={trimestreAtivo?.id ?? ''}
                     onChange={(e) => handleTrocarTrimestre(e.target.value)}
-                    className="appearance-none min-h-8 pl-3 pr-7 py-1 rounded-full bg-surface-container-low border border-outline-variant/80 font-label text-label-md text-on-surface max-w-[140px] tabular-nums"
+                    className="seletor-compacto appearance-none min-h-10 pl-3 pr-7 py-1 rounded-full bg-surface-container-low border border-outline-variant/80 font-label text-label-md text-on-surface max-w-[140px] tabular-nums"
                   >
                     {trimestresVisiveis.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -380,11 +406,13 @@ export function AppShell({
                   <ChevronsUpDown className="w-3.5 h-3.5 text-on-surface-variant pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
                 </div>
               )}
+              {/* Nos perfis com barra de baixo, tema e perfil ficam na aba Mais. */}
+              {abas.length === 0 && (
               <button
                 type="button"
                 onClick={handleToggleTema}
                 aria-label={temaEfetivo === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
-                className="w-8 h-8 rounded-full border border-outline-variant/80 bg-surface-container-low text-on-surface-variant flex items-center justify-center active:scale-95 transition-transform"
+                className="w-11 h-11 rounded-full border border-outline-variant/80 bg-surface-container-low text-on-surface-variant flex items-center justify-center active:scale-95 transition-transform"
               >
                 {temaEfetivo === 'dark' ? (
                   <Sun className="w-3.5 h-3.5" />
@@ -392,12 +420,13 @@ export function AppShell({
                   <Moon className="w-3.5 h-3.5" />
                 )}
               </button>
-              {onSwitchProfile && (
+              )}
+              {abas.length === 0 && onSwitchProfile && (
                 <button
                   type="button"
                   onClick={onSwitchProfile}
                   aria-label="Trocar perfil"
-                  className="w-8 h-8 rounded-full border border-outline-variant/80 bg-surface-container-low text-on-surface-variant flex items-center justify-center active:scale-95 transition-transform"
+                  className="w-11 h-11 rounded-full border border-outline-variant/80 bg-surface-container-low text-on-surface-variant flex items-center justify-center active:scale-95 transition-transform"
                 >
                   <ArrowLeftRight className="w-3.5 h-3.5" />
                 </button>
@@ -407,7 +436,7 @@ export function AppShell({
         </header>
 
         {/* Main Workspace (Desktop max-w-6xl estilo Stitch) */}
-        <main className="flex-1 min-w-0 px-4 py-6 md:px-8 md:py-8 main-mobile-safe-pad md:pb-12">
+        <main className="flex-1 min-w-0 px-4 py-4 md:px-8 md:py-8 main-mobile-safe-pad md:pb-12">
           <div className="max-w-6xl mx-auto flex flex-col gap-6">
             {/* Banner discreto de Nova Versão Disponível (GitHub Releases) */}
             {updateInfo && (
@@ -487,7 +516,7 @@ export function AppShell({
         </main>
 
         {/* Mobile Frosted Bottom Tab Bar (com Safe Area p/ gestos/botões Android) */}
-        {mobileNavItems.length > 1 && (
+        {mobileNavItems.length > 1 && !tecladoAberto && (
           <nav
             className="md:hidden fixed bottom-0 inset-x-0 z-20 safe-bottom bg-surface-bright/92 backdrop-blur-xl border-t border-outline-variant print:hidden"
             aria-label="Navegação mobile"
@@ -498,11 +527,12 @@ export function AppShell({
             >
               {mobileNavItems.map((item) => {
                 const Icon = item.icon;
-                const active = route === item.id;
+                const active = abaAtiva === item.id;
                 return (
                   <li key={item.id}>
                     <button
                       type="button"
+                      aria-current={active ? 'page' : undefined}
                       onClick={() => onNavigate(item.id)}
                       className={`w-full min-h-12 flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 transition-colors ${
                         active

@@ -1,30 +1,56 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext.tsx';
 import {
   ALLOWED_ROUTES_BY_PROFILE,
   AppShell,
+  itensDaAbaMais,
+  PROFILE_LABEL,
   type AppRoute,
 } from './components/AppShell.tsx';
 import { isNotDeleted } from './domain/business.ts';
-import { decodificarConvite, type ConviteEquipePayload } from './domain/invite.ts';
+import { InviteAcceptModal } from './components/InviteAcceptModal.tsx';
+import type { ConviteEquipePayload } from './domain/invite.ts';
 import {
   concluirLoginGoogleDrive,
   isTauriRuntime,
+  liberarBackupAutomatico,
   restaurarBackupDoGoogleDrive,
   salvarBackupNoGoogleDrive,
 } from './domain/googleDrive.ts';
-import { sincronizarComTurso } from './domain/turso.ts';
-import { saveAppState } from './storage/db.ts';
+import logoUrl from './assets/openebd_mark.png';
+import { avancarHistorico, definirVoltarRota } from './utils/voltar.ts';
+import { avisarPronto } from './utils/android.ts';
 import { InitialSetupPage } from './pages/InitialSetupPage.tsx';
 import { WelcomeProfilePage, type PerfilAcesso } from './pages/WelcomeProfilePage.tsx';
-import { OverviewPage } from './pages/OverviewPage.tsx';
-import { DashboardPage } from './pages/DashboardPage.tsx';
-import { NovoPedidoPage } from './pages/NovoPedidoPage.tsx';
-import { ChamadaPage } from './pages/ChamadaPage.tsx';
-import { PessoasPage } from './pages/PessoasPage.tsx';
-import { FinanceiroPage } from './pages/FinanceiroPage.tsx';
-import { ConfiguracaoPage } from './pages/ConfiguracaoPage.tsx';
-import { BackupPage } from './pages/BackupPage.tsx';
+
+// Cada tela é carregada ao ser aberta, para o app abrir mais rápido.
+const OverviewPage = lazy(() =>
+  import('./pages/OverviewPage.tsx').then((m) => ({ default: m.OverviewPage })),
+);
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage.tsx').then((m) => ({ default: m.DashboardPage })),
+);
+const NovoPedidoPage = lazy(() =>
+  import('./pages/NovoPedidoPage.tsx').then((m) => ({ default: m.NovoPedidoPage })),
+);
+const ChamadaPage = lazy(() =>
+  import('./pages/ChamadaPage.tsx').then((m) => ({ default: m.ChamadaPage })),
+);
+const PessoasPage = lazy(() =>
+  import('./pages/PessoasPage.tsx').then((m) => ({ default: m.PessoasPage })),
+);
+const FinanceiroPage = lazy(() =>
+  import('./pages/FinanceiroPage.tsx').then((m) => ({ default: m.FinanceiroPage })),
+);
+const ConfiguracaoPage = lazy(() =>
+  import('./pages/ConfiguracaoPage.tsx').then((m) => ({ default: m.ConfiguracaoPage })),
+);
+const BackupPage = lazy(() =>
+  import('./pages/BackupPage.tsx').then((m) => ({ default: m.BackupPage })),
+);
+const MaisPage = lazy(() =>
+  import('./pages/MaisPage.tsx').then((m) => ({ default: m.MaisPage })),
+);
 
 const PROFILE_STORAGE_KEY = 'openebd_perfil_lembrado';
 const PROF_CLASSE_STORAGE_KEY = 'openebd_professor_classe_id';
@@ -64,9 +90,38 @@ function MainRouter() {
   const [route, setRoute] = useState<AppRoute>(
     savedProfile ? defaultRouteFor(savedProfile) : 'inicio',
   );
-  const [preselectedResponsavelId, setPreselectedResponsavelId] = useState<string | null>(null);
+  const [historico, setHistorico] = useState<AppRoute[]>([]);
+  const rolagens = useRef(new Map<AppRoute, number>());
+  const rolagemAlvo = useRef(0);
+  const [linkConvite, setLinkConvite] = useState<string | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
+  const routeRef = useRef(route);
+  routeRef.current = route;
+
+  const voltarTela = useCallback(() => {
+    const anterior = historico.at(-1);
+    if (!anterior) return;
+    rolagemAlvo.current = rolagens.current.get(anterior) ?? 0;
+    setHistorico(historico.slice(0, -1));
+    setRoute(anterior);
+  }, [historico]);
+
+  useEffect(() => {
+    if (!loading) avisarPronto();
+  }, [loading]);
+
+  const podeVoltar = historico.length > 0 && !showWelcome;
+  useEffect(() => {
+    definirVoltarRota(podeVoltar ? voltarTela : null);
+    return () => definirVoltarRota(null);
+  }, [podeVoltar, voltarTela]);
+
+  // Tela nova começa no topo; ao voltar, retoma onde a pessoa estava.
+  useLayoutEffect(() => {
+    window.scrollTo(0, rolagemAlvo.current);
+    rolagemAlvo.current = 0;
+  }, [route]);
 
   const handleSelectProfile = useCallback(
     (
@@ -94,6 +149,7 @@ function MainRouter() {
       setPerfil(nextPerfil);
       setProfessorClasseId(profCls);
       setRoute(rotaInicial);
+      setHistorico([]);
       setShowWelcome(false);
     },
     [],
@@ -127,7 +183,13 @@ function MainRouter() {
           window.dispatchEvent(new CustomEvent('openebd:gdrive-updated'));
           const temDadosLocais =
             stateRef.current.trimestres.filter(isNotDeleted).length > 0;
-          if (temDadosLocais) {
+          if (res.auth.aguardandoDecisao && temDadosLocais) {
+            // Já há um backup na conta: a tela de Backup pergunta se restaura ou substitui.
+            if (routeRef.current === 'inicio') {
+              setRoute('backup');
+              setHistorico(['inicio']);
+            }
+          } else if (temDadosLocais) {
             void salvarBackupNoGoogleDrive(stateRef.current).then((bRes) => {
               if (!bRes.success) {
                 window.dispatchEvent(
@@ -139,8 +201,8 @@ function MainRouter() {
           } else {
             const restored = await restaurarBackupDoGoogleDrive();
             if (restored.success) {
-              await saveAppState(restored.state);
               await updateState(() => restored.state);
+              liberarBackupAutomatico();
               window.dispatchEvent(new CustomEvent('openebd:gdrive-updated'));
             }
           }
@@ -152,21 +214,7 @@ function MainRouter() {
         return;
       }
       if (rawUrl.includes('openebd://convite')) {
-        const decoded = decodificarConvite(rawUrl);
-        if (!decoded.success) return;
-        const convite = decoded.convite;
-        if (convite.tursoUrl && convite.tursoToken) {
-          const synced = await sincronizarComTurso(
-            stateRef.current,
-            convite.tursoUrl,
-            convite.tursoToken,
-          );
-          if (synced.success) {
-            await saveAppState(synced.state);
-            await updateState(() => synced.state);
-          }
-        }
-        handleAcceptInvite(convite);
+        setLinkConvite(rawUrl);
       }
     };
 
@@ -214,12 +262,29 @@ function MainRouter() {
       if (unlistenDeepLink) unlistenDeepLink();
       if (unlistenOAuth) unlistenOAuth();
     };
-  }, [handleAcceptInvite, updateState]);
+  }, [updateState]);
+
+  // Links podem vir de qualquer site ou mensagem: nada é sincronizado antes da confirmação.
+  const modalConvite = linkConvite && !loading && (
+    <InviteAcceptModal
+      key={linkConvite}
+      textoInicial={linkConvite}
+      onClose={() => setLinkConvite(null)}
+      onAccepted={(convite) => {
+        setLinkConvite(null);
+        handleAcceptInvite(convite);
+      }}
+    />
+  );
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface text-on-surface-variant font-body text-body-lg">
-        Carregando OpenEBD...
+      <div
+        role="status"
+        aria-label="Carregando OpenEBD"
+        className="min-h-dvh flex items-center justify-center bg-surface"
+      >
+        <img src={logoUrl} alt="" className="w-24 h-24 rounded-3xl" />
       </div>
     );
   }
@@ -227,15 +292,19 @@ function MainRouter() {
   const semTrimestres = state.trimestres.filter(isNotDeleted).length === 0;
   if (semTrimestres) {
     return (
-      <InitialSetupPage
-        onFinish={() => {
-          setPerfil('secretaria');
-          setProfessorClasseId(null);
-          setRoute('inicio');
-          setShowWelcome(false);
-        }}
-        onAcceptInvite={handleAcceptInvite}
-      />
+      <>
+        {modalConvite}
+        <InitialSetupPage
+          onFinish={() => {
+            setPerfil('secretaria');
+            setProfessorClasseId(null);
+            setRoute('inicio');
+            setHistorico([]);
+            setShowWelcome(false);
+          }}
+          onAcceptInvite={handleAcceptInvite}
+        />
+      </>
     );
   }
 
@@ -252,10 +321,13 @@ function MainRouter() {
 
   if (showWelcome) {
     return (
-      <WelcomeProfilePage
-        onSelectProfile={handleSelectProfile}
-        onAcceptInvite={handleAcceptInvite}
-      />
+      <>
+        {modalConvite}
+        <WelcomeProfilePage
+          onSelectProfile={handleSelectProfile}
+          onAcceptInvite={handleAcceptInvite}
+        />
+      </>
     );
   }
 
@@ -267,15 +339,14 @@ function MainRouter() {
   const handleNavigate = (nextRoute: AppRoute) => {
     const allowed = ALLOWED_ROUTES_BY_PROFILE[perfil];
     const safeRoute = allowed.includes(nextRoute) ? nextRoute : defaultRouteFor(perfil);
-    if (safeRoute !== 'novo-pedido') {
-      setPreselectedResponsavelId(null);
+    if (safeRoute === route) {
+      // Tocar de novo na aba atual leva ao topo, como nos apps do sistema.
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
     }
+    rolagens.current.set(route, window.scrollY);
+    setHistorico(avancarHistorico(historico, route, safeRoute, defaultRouteFor(perfil)));
     setRoute(safeRoute);
-  };
-
-  const handlePedirParaPessoa = (pessoaId: string) => {
-    setPreselectedResponsavelId(pessoaId);
-    setRoute('novo-pedido');
   };
 
   return (
@@ -285,13 +356,22 @@ function MainRouter() {
       professorClasseNome={professorClasseNome}
       onNavigate={handleNavigate}
       onSwitchProfile={handleSwitchProfile}
+      onVoltar={podeVoltar ? voltarTela : undefined}
     >
+      {modalConvite}
+      <Suspense
+        fallback={
+          <p role="status" className="py-10 text-center font-body text-body-md text-on-surface-variant">
+            Carregando...
+          </p>
+        }
+      >
+      <div key={route} className="tela-entra">
       {route === 'inicio' && <OverviewPage onNavigate={handleNavigate} />}
       {route === 'dashboard' && <DashboardPage onNavigate={handleNavigate} />}
       {route === 'novo-pedido' && (
         <NovoPedidoPage
           onNavigate={handleNavigate}
-          preselectedResponsavelId={preselectedResponsavelId}
         />
       )}
       {route === 'chamada' && (
@@ -303,13 +383,24 @@ function MainRouter() {
       )}
       {route === 'pessoas' && (
         <PessoasPage
-          onPedirRevistas={handlePedirParaPessoa}
           lockedClasseId={lockedClasseId}
         />
       )}
       {route === 'financeiro' && <FinanceiroPage />}
-      {route === 'configuracao' && <ConfiguracaoPage onNavigate={handleNavigate} />}
+      {route === 'configuracao' && <ConfiguracaoPage />}
       {route === 'backup' && <BackupPage perfil={perfil} />}
+      {route === 'mais' && (
+        <MaisPage
+          itens={itensDaAbaMais(perfil)}
+          perfilNome={
+            professorClasseNome ? `Professor · ${professorClasseNome}` : PROFILE_LABEL[perfil]
+          }
+          onNavigate={handleNavigate}
+          onSwitchProfile={handleSwitchProfile}
+        />
+      )}
+      </div>
+      </Suspense>
     </AppShell>
   );
 }

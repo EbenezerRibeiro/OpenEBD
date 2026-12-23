@@ -19,7 +19,9 @@ import {
   resolveEffectiveTheme,
   toggleLightDark,
 } from '../utils/theme.ts';
+import { APP_VERSION } from '../utils/updater.ts';
 import { useApp } from '../context/AppContext.tsx';
+import { useCamadaVoltar } from '../utils/voltar.ts';
 import type { AppRoute } from '../components/AppShell.tsx';
 
 export type PerfilAcesso = 'membro' | 'professor' | 'secretaria';
@@ -56,6 +58,8 @@ export function WelcomeProfilePage({
     titulo: string;
   } | null>(null);
   const [pinDigitado, setPinDigitado] = useState('');
+  useCamadaVoltar(showClassePicker, () => setShowClassePicker(false));
+  useCamadaVoltar(pinModal !== null, () => setPinModal(null));
   const [pinErro, setPinErro] = useState(false);
 
   const classesAtivas = state.classes.filter((c) => isNotDeleted(c) && c.ativo);
@@ -108,7 +112,7 @@ export function WelcomeProfilePage({
   const semDados = state.trimestres.length === 0;
 
   return (
-    <main className="min-h-screen bg-surface text-on-surface flex flex-col items-center justify-center px-4 py-10 md:px-8 relative">
+    <main className="min-h-dvh bg-surface text-on-surface flex flex-col items-center justify-center px-4 pt-10 borda-sistema md:px-8 relative">
       <button
         type="button"
         onClick={() => setTemaEfetivo(toggleLightDark())}
@@ -285,7 +289,7 @@ export function WelcomeProfilePage({
           )}
 
           <p className="font-body text-label-sm text-outline">
-            OpenEBD v1.1 • 100% Offline & Open Source (MIT)
+            OpenEBD v{APP_VERSION} • 100% Offline & Open Source (MIT)
           </p>
         </footer>
       </div>
@@ -293,7 +297,7 @@ export function WelcomeProfilePage({
       {/* Modal de Seleção de Classe do Professor */}
       {showClassePicker && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-[2px] px-4"
+          className="janela-fundo fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-[2px] px-4"
           onClick={() => setShowClassePicker(false)}
         >
           <div
@@ -347,7 +351,7 @@ export function WelcomeProfilePage({
       {/* Modal de PIN (4 dígitos) */}
       {pinModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-[2px] px-4"
+          className="janela-fundo fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-[2px] px-4"
           onClick={() => setPinModal(null)}
         >
           <form

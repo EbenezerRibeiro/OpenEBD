@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -18,8 +18,7 @@ import {
   isCatalogoAtivo,
   isNotDeleted,
 } from '../domain/business.ts';
-import { getDependentes } from '../domain/attendance.ts';
-import type { FormaPagamento, Pedido, Pessoa } from '../domain/types.ts';
+import type { FormaPagamento, Pedido } from '../domain/types.ts';
 import { openExternalUrl } from '../utils/platform.ts';
 import { useApp } from '../context/AppContext.tsx';
 import type { AppRoute } from '../components/AppShell.tsx';
@@ -32,10 +31,8 @@ interface SelecaoRevista {
 
 export function NovoPedidoPage({
   onNavigate,
-  preselectedResponsavelId,
 }: {
   onNavigate: (r: AppRoute) => void;
-  preselectedResponsavelId?: string | null;
 }) {
   const { state, trimestreAtivo, updateState } = useApp();
 
@@ -74,11 +71,6 @@ export function NovoPedidoPage({
     return Array.from(mapa.entries());
   }, [catalogoTrimestre]);
 
-  const pessoasAtivas = useMemo(
-    () => state.pessoas.filter((p) => isNotDeleted(p) && p.ativo).sort((a, b) => a.nome.localeCompare(b.nome)),
-    [state.pessoas],
-  );
-
   const responsaveisConhecidos = useMemo(() => {
     const mapa = new Map<string, Pedido>();
     const ordenados = [...state.pedidos]
@@ -102,10 +94,10 @@ export function NovoPedidoPage({
   const [avisoHistorico, setAvisoHistorico] = useState('');
   const [pedidoSalvo, setPedidoSalvo] = useState<Pedido | null>(null);
 
-  const aplicarPedidoAnterior = (anterior: Pedido, pessoa?: Pessoa) => {
-    setResponsavelId(pessoa?.id ?? anterior.responsavelId);
-    setResponsavelNome(pessoa?.nome ?? anterior.responsavelNome);
-    setResponsavelWhatsapp(pessoa?.whatsapp || anterior.responsavelWhatsapp || '');
+  const aplicarPedidoAnterior = (anterior: Pedido) => {
+    setResponsavelId(anterior.responsavelId);
+    setResponsavelNome(anterior.responsavelNome);
+    setResponsavelWhatsapp(anterior.responsavelWhatsapp || '');
     setFormaPagamento(anterior.formaPagamento);
 
     const mapa: Record<string, SelecaoRevista> = {};
@@ -119,7 +111,7 @@ export function NovoPedidoPage({
         const atual = mapa[catAtual.id];
         mapa[catAtual.id] = {
           quantidade: (atual?.quantidade ?? 0) + itemAnt.quantidade,
-          pessoaId: itemAnt.pessoaId ?? pessoa?.id,
+          pessoaId: itemAnt.pessoaId,
           paraQuem: atual?.paraQuem || itemAnt.paraQuem || '',
         };
       }
@@ -127,53 +119,6 @@ export function NovoPedidoPage({
     setSelecoes(mapa);
     setAvisoHistorico(`Preenchido com base no último pedido de ${anterior.responsavelNome}.`);
   };
-
-  const preencherPorPessoa = (pessoa: Pessoa) => {
-    const anterior = responsaveisConhecidos.get(pessoa.nome.trim().toLowerCase());
-    if (anterior) {
-      aplicarPedidoAnterior(anterior, pessoa);
-      return;
-    }
-
-    setResponsavelId(pessoa.id);
-    setResponsavelNome(pessoa.nome);
-    if (pessoa.whatsapp) setResponsavelWhatsapp(pessoa.whatsapp);
-
-    const familia = [pessoa, ...getDependentes(pessoasAtivas, pessoa.id)];
-    const mapa: Record<string, SelecaoRevista> = {};
-    for (const membro of familia) {
-      const turmaEfetivaId =
-        membro.papel === 'professor' && membro.classeLecionaId
-          ? membro.classeLecionaId
-          : membro.classeId;
-      const clsNome = state.classes.find((c) => c.id === turmaEfetivaId)?.nome ?? '';
-      const edicaoAlvo = membro.papel === 'professor' ? 'Mestre' : 'Aluno';
-      const cat =
-        catalogoTrimestre.find(
-          (c) =>
-            c.classe.toLowerCase() === clsNome.toLowerCase() &&
-            c.edicao.toLowerCase() === edicaoAlvo.toLowerCase(),
-        ) ?? catalogoTrimestre.find((c) => c.classe.toLowerCase() === clsNome.toLowerCase());
-      if (cat) {
-        const atual = mapa[cat.id];
-        mapa[cat.id] = {
-          quantidade: (atual?.quantidade ?? 0) + 1,
-          pessoaId: membro.id,
-          paraQuem: atual?.paraQuem ? `${atual.paraQuem}, ${membro.nome}` : membro.nome,
-        };
-      }
-    }
-    setSelecoes(mapa);
-    if (Object.keys(mapa).length > 0) {
-      setAvisoHistorico(`Sugestão automática para ${pessoa.nome}.`);
-    }
-  };
-
-  useEffect(() => {
-    if (!preselectedResponsavelId) return;
-    const p = pessoasAtivas.find((x) => x.id === preselectedResponsavelId);
-    if (p) preencherPorPessoa(p);
-  }, [preselectedResponsavelId]);
 
   const alterarQtd = (catId: string, delta: number) => {
     setSelecoes((prev) => {

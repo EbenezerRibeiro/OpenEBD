@@ -18,6 +18,7 @@ import {
   salvarBackupNoGoogleDrive,
 } from '../domain/googleDrive.ts';
 import { sincronizarComTurso } from '../domain/turso.ts';
+import { reconciliarPosSync } from '../domain/sync.ts';
 import type { AppState, Trimestre } from '../domain/types.ts';
 import { loadAppState, saveAppState } from '../storage/db.ts';
 
@@ -44,8 +45,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const driveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tursoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tursoInFlightRef = useRef(false);
+  const tursoPendenteRef = useRef(false);
+  const [falhaAoSalvar, setFalhaAoSalvar] = useState(false);
   const stateRef = useRef<AppState>(state);
   stateRef.current = state;
+
+  useEffect(() => {
+    const onFalha = () => setFalhaAoSalvar(true);
+    window.addEventListener('openebd:storage-error', onFalha);
+    return () => window.removeEventListener('openebd:storage-error', onFalha);
+  }, []);
 
   const agendarBackupGoogleDrive = useCallback((nextState: AppState) => {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
@@ -64,14 +73,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     const syncCfg = baseState.byobSync;
     if (syncCfg?.provider !== 'turso' || !syncCfg.url || !syncCfg.authToken) return;
-    if (tursoInFlightRef.current) return;
+    if (tursoInFlightRef.current) {
+      tursoPendenteRef.current = true; // refaz ao terminar a sincronização em curso
+      return;
+    }
 
     tursoInFlightRef.current = true;
     try {
       const res = await sincronizarComTurso(baseState, syncCfg.url, syncCfg.authToken);
       if (res.success) {
-        setState(res.state);
-        void saveAppState(res.state);
+        setState((atual) => {
+          const next = reconciliarPosSync(baseState, atual, res.state);
+          void saveAppState(next);
+          return next;
+        });
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('openebd:turso-updated'));
         }
@@ -82,6 +97,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     } finally {
       tursoInFlightRef.current = false;
+      if (tursoPendenteRef.current) {
+        tursoPendenteRef.current = false;
+        if (tursoTimerRef.current) clearTimeout(tursoTimerRef.current);
+        tursoTimerRef.current = setTimeout(() => {
+          void executarSyncTursoSilencioso(stateRef.current);
+        }, 1000);
+      }
     }
   }, []);
 
@@ -345,6 +367,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AppContext.Provider value={{ state, loading, trimestreAtivo, updateState, carregarDadosExemplo }}>
+      {falhaAoSalvar && (
+        <div
+          role="alert"
+          className="fixed top-0 inset-x-0 z-[60] px-4 py-3 bg-error-container text-on-error-container font-label text-label-md text-center print:hidden"
+        >
+          Não foi possível acessar o armazenamento deste aparelho. Suas alterações podem ser perdidas
+          ao fechar o app: libere espaço e guarde uma cópia em Equipe & Backup.
+        </div>
+      )}
       {children}
     </AppContext.Provider>
   );

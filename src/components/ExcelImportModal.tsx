@@ -22,6 +22,7 @@ import {
 } from '../domain/excel.ts';
 import { formatBRL } from '../domain/business.ts';
 import type { Trimestre } from '../domain/types.ts';
+import { guardarCopiaAntes } from '../storage/db.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { useSwipeToClose } from '../utils/useSwipeToClose.ts';
 
@@ -37,14 +38,10 @@ export function ExcelImportModal({
   onClose: () => void;
 }) {
   const { state, updateState } = useApp();
-  const { dragHandlers, sheetStyle } = useSwipeToClose(() => {
-    setNomeArquivo('');
-    setErro('');
-    setPreviaPessoas(null);
-    setPreviaPedidos(null);
-    setConcluidoMsg('');
+  const { dragHandlers, sheetRef, fechar } = useSwipeToClose(() => {
+    limparEstado();
     onClose();
-  });
+  }, open);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [nomeArquivo, setNomeArquivo] = useState('');
   const [erro, setErro] = useState('');
@@ -60,11 +57,6 @@ export function ExcelImportModal({
     setPreviaPessoas(null);
     setPreviaPedidos(null);
     setConcluidoMsg('');
-  };
-
-  const fechar = () => {
-    limparEstado();
-    onClose();
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -103,6 +95,7 @@ export function ExcelImportModal({
 
   const handleConfirmar = async () => {
     if (modo === 'pessoas' && previaPessoas && previaPessoas.novasPessoas > 0) {
+      await guardarCopiaAntes(state);
       await updateState((prev) => aplicarImportacaoPessoas(prev, previaPessoas));
       setConcluidoMsg(
         `${previaPessoas.novasPessoas} pessoa(s) importada(s) com sucesso!` +
@@ -117,6 +110,7 @@ export function ExcelImportModal({
       previaPedidos &&
       previaPedidos.itensValidos > 0
     ) {
+      await guardarCopiaAntes(state);
       await updateState((prev) => aplicarImportacaoPedidos(prev, trimestre, previaPedidos));
       setConcluidoMsg(
         `${previaPedidos.pedidosAgrupados} pedido(s) (${previaPedidos.itensValidos} item(ns)) importado(s) para ${trimestre.nome}!`,
@@ -131,13 +125,13 @@ export function ExcelImportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] sm:p-4"
+      className="janela-fundo fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] sm:p-4"
       onClick={fechar}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        style={sheetStyle}
-        className="w-full sm:max-w-2xl max-h-[90dvh] bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl flex flex-col overflow-hidden"
+        ref={sheetRef}
+        className="janela-folha w-full sm:max-w-2xl max-h-[90dvh] bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl flex flex-col overflow-hidden"
       >
         <div
           {...dragHandlers}

@@ -63,8 +63,8 @@ export function DashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) => voi
   const [chavesSelecionadas, setChavesSelecionadas] = useState<Record<string, boolean>>({});
   const [trimestrePedidosId, setTrimestrePedidosId] = useState<string>('');
 
-  const filtroSwipe = useSwipeToClose(() => setFiltroSheetAberto(false));
-  const loteSwipe = useSwipeToClose(() => setModalLoteAberto(false));
+  const filtroSwipe = useSwipeToClose(() => setFiltroSheetAberto(false), filtroSheetAberto);
+  const loteSwipe = useSwipeToClose(() => setModalLoteAberto(false), modalLoteAberto);
 
   const trimestresDisponiveis = useMemo(
     () =>
@@ -277,6 +277,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) => voi
           <Search className="w-4 h-4 text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
+            enterKeyHint="search"
             aria-label="Buscar família ou classe"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
@@ -336,6 +337,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) => voi
           <Search className="w-4 h-4 text-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
+            enterKeyHint="search"
             aria-label="Buscar família ou classe"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
@@ -640,18 +642,18 @@ export function DashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) => voi
       {/* Bottom Sheet de Filtros (Mobile — fiel ao Stitch) */}
       {filtroSheetAberto && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 backdrop-blur-[2px]"
-          onClick={() => setFiltroSheetAberto(false)}
+          className="janela-fundo fixed inset-0 z-50 flex items-end justify-center bg-black/35 backdrop-blur-[2px]"
+          onClick={filtroSwipe.fechar}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={filtroSwipe.sheetStyle}
-            className="w-full max-w-md bg-surface-container-lowest rounded-t-3xl border-t border-outline-variant shadow-xl px-5 pb-5 pt-2 safe-bottom flex flex-col gap-4"
+            ref={filtroSwipe.sheetRef}
+            className="janela-folha w-full max-w-md bg-surface-container-lowest rounded-t-3xl border-t border-outline-variant shadow-xl px-5 pb-5 pt-2 safe-bottom flex flex-col gap-4"
           >
             <button
               type="button"
               aria-label="Arraste ou toque para fechar"
-              onClick={() => setFiltroSheetAberto(false)}
+              onClick={filtroSwipe.fechar}
               {...filtroSwipe.dragHandlers}
               className="w-full flex justify-center pt-1 pb-2 cursor-grab active:cursor-grabbing touch-none"
             >
@@ -663,7 +665,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) => voi
               <button
                 type="button"
                 aria-label="Fechar filtros"
-                onClick={() => setFiltroSheetAberto(false)}
+                onClick={filtroSwipe.fechar}
                 className="hidden sm:flex w-8 h-8 rounded-full bg-surface-container text-on-surface-variant items-center justify-center"
               >
                 <X className="w-4 h-4" />
@@ -768,7 +770,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) => voi
               </button>
               <button
                 type="button"
-                onClick={() => setFiltroSheetAberto(false)}
+                onClick={filtroSwipe.fechar}
                 className="flex-1 h-11 rounded-xl bg-primary text-on-primary font-label text-label-lg"
               >
                 Aplicar Filtros
@@ -781,18 +783,18 @@ export function DashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) => voi
       {/* Modal: Matricular em Lote ou por Seleção */}
       {modalLoteAberto && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] sm:p-4"
-          onClick={() => setModalLoteAberto(false)}
+          className="janela-fundo fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] sm:p-4"
+          onClick={loteSwipe.fechar}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={loteSwipe.sheetStyle}
-            className="w-full sm:max-w-lg max-h-[88dvh] bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl flex flex-col overflow-hidden"
+            ref={loteSwipe.sheetRef}
+            className="janela-folha w-full sm:max-w-lg max-h-[88dvh] bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl flex flex-col overflow-hidden"
           >
             <button
               type="button"
               aria-label="Arraste ou toque para fechar"
-              onClick={() => setModalLoteAberto(false)}
+              onClick={loteSwipe.fechar}
               {...loteSwipe.dragHandlers}
               className="sm:hidden w-full flex justify-center pt-3 pb-2 cursor-grab active:cursor-grabbing touch-none shrink-0"
             >
@@ -813,7 +815,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) => voi
               </div>
               <button
                 type="button"
-                onClick={() => setModalLoteAberto(false)}
+                onClick={loteSwipe.fechar}
                 aria-label="Fechar"
                 className="hidden sm:flex w-8 h-8 rounded-full bg-surface-container text-on-surface-variant items-center justify-center shrink-0"
               >
@@ -891,7 +893,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (r: AppRoute) => voi
             <footer className="px-5 py-3.5 border-t border-outline-variant bg-surface-container-lowest flex items-center justify-end gap-2 safe-bottom">
               <button
                 type="button"
-                onClick={() => setModalLoteAberto(false)}
+                onClick={loteSwipe.fechar}
                 className="min-h-10 px-4 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-md"
               >
                 Cancelar

@@ -62,7 +62,7 @@ export function CatalogoManager() {
   const catalogoTrimestre = useMemo(
     () =>
       trimestreAtivo
-        ? state.catalogo.filter((c) => c.trimestreId === trimestreAtivo.id)
+        ? state.catalogo.filter((c) => c.trimestreId === trimestreAtivo.id && isNotDeleted(c))
         : [],
     [state.catalogo, trimestreAtivo],
   );
@@ -123,7 +123,7 @@ export function CatalogoManager() {
       if (origem.length === 0) return prev;
       const existentes = new Set(
         prev.catalogo
-          .filter((c) => c.trimestreId === trimestreAtivo.id)
+          .filter((c) => c.trimestreId === trimestreAtivo.id && isNotDeleted(c))
           .map((c) => `${c.classe.toLowerCase()}::${c.edicao.toLowerCase()}`),
       );
       const novos = origem
@@ -181,6 +181,7 @@ export function CatalogoManager() {
               edicao: editEdicao.trim() || c.edicao,
               precoCusto: Number.isFinite(custoNum) && custoNum >= 0 ? custoNum : c.precoCusto,
               precoVenda: Number.isFinite(vendaNum) && vendaNum >= 0 ? vendaNum : c.precoVenda,
+              updatedAt: new Date().toISOString(),
             }
           : c,
       ),
@@ -219,7 +220,9 @@ export function CatalogoManager() {
     void updateState((prev) => {
       const alvo = prev.catalogo.find((c) => c.id === id);
       const novoCatalogo = prev.catalogo.map((c) =>
-        c.id === id ? { ...c, ativo: !isCatalogoAtivo(c) } : c,
+        c.id === id
+          ? { ...c, ativo: !isCatalogoAtivo(c), updatedAt: new Date().toISOString() }
+          : c,
       );
       return {
         ...prev,
@@ -238,7 +241,7 @@ export function CatalogoManager() {
       ...prev,
       catalogo: prev.catalogo.map((c) =>
         c.trimestreId === trimestreAtivo.id && normalizarNome(c.classe) === normAlvo
-          ? { ...c, ativo: ativar }
+          ? { ...c, ativo: ativar, updatedAt: agora }
           : c,
       ),
       classes: prev.classes.map((cls) =>
@@ -275,7 +278,11 @@ export function CatalogoManager() {
   const removerItem = (id: string) => {
     void updateState((prev) => {
       const alvo = prev.catalogo.find((c) => c.id === id);
-      const novoCatalogo = prev.catalogo.filter((c) => c.id !== id);
+      // Marca como excluído em vez de remover, senão a sincronização traria o item de volta.
+      const agora = new Date().toISOString();
+      const novoCatalogo = prev.catalogo.map((c) =>
+        c.id === id ? { ...c, deletedAt: agora, updatedAt: agora } : c,
+      );
       return {
         ...prev,
         catalogo: novoCatalogo,
@@ -354,6 +361,7 @@ export function CatalogoManager() {
           </label>
           <input
             type="number"
+            inputMode="decimal"
             step="0.01"
             min="0"
             value={precoCusto}
@@ -367,6 +375,7 @@ export function CatalogoManager() {
           </label>
           <input
             type="number"
+            inputMode="decimal"
             step="0.01"
             min="0"
             value={precoVenda}
@@ -548,6 +557,7 @@ export function CatalogoManager() {
                 <Search className="w-4 h-4 text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
+                  enterKeyHint="search"
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
                   placeholder="Buscar revista ou classe..."
@@ -650,6 +660,7 @@ export function CatalogoManager() {
                                   </label>
                                   <input
                                     type="number"
+                                    inputMode="decimal"
                                     step="0.01"
                                     min="0"
                                     value={editCusto}
@@ -663,6 +674,7 @@ export function CatalogoManager() {
                                   </label>
                                   <input
                                     type="number"
+                                    inputMode="decimal"
                                     step="0.01"
                                     min="0"
                                     value={editVenda}

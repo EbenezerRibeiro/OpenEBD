@@ -1,0 +1,7 @@
+{
+  "default": "../../../src/assets/openebd_logo.png",
+  "android_fg": "android-frente.png",
+  "android_bg": "android-fundo.png",
+  "android_monochrome": "android-mono.png",
+  "android_fg_scale": 100
+}

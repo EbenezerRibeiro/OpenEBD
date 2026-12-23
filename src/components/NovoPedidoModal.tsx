@@ -40,7 +40,7 @@ export function NovoPedidoModal({
   onSuccess?: (pedidoId: string) => void;
 }) {
   const { state, trimestreAtivo, updateState } = useApp();
-  const { dragHandlers, sheetStyle } = useSwipeToClose(onClose);
+  const { dragHandlers, sheetRef, fechar } = useSwipeToClose(onClose, open);
 
   const trimestresDisponiveis = useMemo(
     () =>
@@ -432,19 +432,19 @@ export function NovoPedidoModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] sm:p-4"
-      onClick={onClose}
+      className="janela-fundo fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] sm:p-4"
+      onClick={fechar}
     >
       <form
         onSubmit={(e) => void handleSalvar(e)}
         onClick={(e) => e.stopPropagation()}
-        style={sheetStyle}
-        className="w-full sm:max-w-lg max-h-[92dvh] bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl flex flex-col overflow-hidden"
+        ref={sheetRef}
+        className="janela-folha w-full sm:max-w-lg max-h-[92dvh] bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant shadow-xl flex flex-col overflow-hidden"
       >
         {/* Drag handle Mobile */}
         <div
           {...dragHandlers}
-          onClick={onClose}
+          onClick={fechar}
           className="sm:hidden flex justify-center pt-3 pb-1.5 cursor-grab active:cursor-grabbing touch-none"
           aria-label="Arraste ou toque para fechar"
         >
@@ -491,7 +491,7 @@ export function NovoPedidoModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={fechar}
             aria-label="Fechar"
             className="hidden sm:flex w-8 h-8 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface items-center justify-center shrink-0"
           >
@@ -893,7 +893,7 @@ export function NovoPedidoModal({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={fechar}
               className="hidden sm:inline-flex min-h-11 px-4 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface font-label text-label-md items-center justify-center hover:bg-surface-container"
             >
               Cancelar

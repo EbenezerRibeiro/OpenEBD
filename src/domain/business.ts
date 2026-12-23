@@ -1,10 +1,13 @@
+import { unirTrimestresDuplicados } from './trimestres.ts';
 import type {
   AppState,
   CaixaDestino,
   CatalogoItem,
+  ChamadaRegistro,
   EdicaoRevista,
   FormaPagamento,
   MovimentacaoCaixa,
+  OfertaDomingo,
   Pedido,
   PedidoItem,
   ResumoCompraItem,
@@ -50,32 +53,91 @@ export function createEmptyState(): AppState {
   };
 }
 
+/** Une trimestres iguais e, em seguida, os registros que passaram a coincidir. */
+export function unificarTrimestres(state: AppState): AppState {
+  const unido = unirTrimestresDuplicados(state);
+  if (unido === state) return state;
+  return {
+    ...unido,
+    chamadas: deduplicarPorChave(unido.chamadas, chaveChamada),
+    ofertas: deduplicarPorChave(unido.ofertas, chaveOferta),
+  };
+}
+
+function ehRegistroValido(item: unknown): boolean {
+  if (!item || typeof item !== 'object') return false;
+  const id = (item as { id?: unknown }).id;
+  return typeof id === 'string' && id !== '';
+}
+
+/** Descarta itens corrompidos (nulos ou sem id) que quebrariam as telas. */
+export function filtrarRegistrosValidos<T>(lista: unknown): T[] {
+  return Array.isArray(lista) ? (lista.filter(ehRegistroValido) as T[]) : [];
+}
+
+export function chaveChamada(
+  c: Pick<ChamadaRegistro, 'trimestreId' | 'dataDomingo' | 'classeId' | 'pessoaId'>,
+): string {
+  return `ch:${c.trimestreId}:${c.dataDomingo}:${c.classeId}:${c.pessoaId}`;
+}
+
+export function chaveOferta(
+  o: Pick<OfertaDomingo, 'trimestreId' | 'dataDomingo' | 'classeId'>,
+): string {
+  return `of:${o.trimestreId}:${o.dataDomingo}:${o.classeId}`;
+}
+
+/**
+ * Mantém um único registro por chave natural (o mais recente). Dois aparelhos podem ter
+ * criado a mesma chamada/oferta com ids diferentes. O desempate por id garante que todos
+ * os aparelhos escolham o mesmo registro.
+ */
+export function deduplicarPorChave<
+  T extends { id: string; updatedAt?: string; deletedAt?: string | null },
+>(lista: T[], chave: (item: T) => string): T[] {
+  const instante = (i: T) =>
+    Math.max(Date.parse(i.updatedAt ?? '') || 0, Date.parse(i.deletedAt ?? '') || 0);
+  const vencedores = new Map<string, T>();
+  for (const item of lista) {
+    const k = chave(item);
+    const atual = vencedores.get(k);
+    const diff = atual ? instante(item) - instante(atual) : 1;
+    if (!atual || diff > 0 || (diff === 0 && item.id < atual.id)) vencedores.set(k, item);
+  }
+  return vencedores.size === lista.length
+    ? lista
+    : lista.filter((item) => vencedores.get(chave(item)) === item);
+}
+
 export function migrateState(raw: unknown): AppState {
   const base = createEmptyState();
   if (!raw || typeof raw !== 'object') return base;
   const obj = raw as Partial<AppState>;
-  return {
+  return unificarTrimestres({
     ...base,
     ...obj,
     schemaVersion: SCHEMA_VERSION,
     updatedAt: obj.updatedAt ?? new Date().toISOString(),
     igreja: { ...base.igreja, ...(obj.igreja ?? {}) },
-    trimestres: Array.isArray(obj.trimestres) ? obj.trimestres : [],
-    classes: Array.isArray(obj.classes) ? obj.classes : [],
-    pessoas: Array.isArray(obj.pessoas) ? obj.pessoas : [],
-    catalogo: Array.isArray(obj.catalogo) ? obj.catalogo : [],
-    pedidos: Array.isArray(obj.pedidos) ? obj.pedidos : [],
-    chamadas: Array.isArray(obj.chamadas) ? obj.chamadas : [],
-    ofertas: Array.isArray(obj.ofertas) ? obj.ofertas : [],
-    movimentacoes: Array.isArray(obj.movimentacoes)
-      ? obj.movimentacoes.map((m) => ({
-          ...m,
-          caixa: m.caixa === 'revistas' ? 'revistas' : 'geral',
-        }))
-      : [],
-    equipe: Array.isArray(obj.equipe) ? obj.equipe : [],
+    trimestres: filtrarRegistrosValidos(obj.trimestres),
+    classes: filtrarRegistrosValidos(obj.classes),
+    pessoas: filtrarRegistrosValidos(obj.pessoas),
+    catalogo: filtrarRegistrosValidos(obj.catalogo),
+    pedidos: filtrarRegistrosValidos<Pedido>(obj.pedidos).map((p) =>
+      Array.isArray(p.itens) ? p : { ...p, itens: [] },
+    ),
+    chamadas: deduplicarPorChave(
+      filtrarRegistrosValidos<ChamadaRegistro>(obj.chamadas),
+      chaveChamada,
+    ),
+    ofertas: deduplicarPorChave(filtrarRegistrosValidos<OfertaDomingo>(obj.ofertas), chaveOferta),
+    movimentacoes: filtrarRegistrosValidos<MovimentacaoCaixa>(obj.movimentacoes).map((m) => ({
+      ...m,
+      caixa: m.caixa === 'revistas' ? 'revistas' : 'geral',
+    })),
+    equipe: filtrarRegistrosValidos(obj.equipe),
     margemSeguranca: Number(obj.margemSeguranca) || 0,
-  };
+  });
 }
 
 export function getTrimestreAtivo(state: AppState): Trimestre | undefined {
@@ -724,7 +786,10 @@ export function limparTelefone(telefone: string): string {
 
 export function buildWhatsAppUrl(telefone: string, mensagem: string): string {
   const digits = limparTelefone(telefone);
-  const comDdi = digits.startsWith('55') ? digits : `55${digits}`;
+  // Sem telefone: o WhatsApp abre a lista de contatos para escolher o destinatário.
+  if (!digits) return `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
+  // 55 também é DDD (RS): só é código do país quando há DDD + número depois dele.
+  const comDdi = digits.length >= 12 && digits.startsWith('55') ? digits : `55${digits}`;
   return `https://wa.me/${comDdi}?text=${encodeURIComponent(mensagem)}`;
 }
 
@@ -848,13 +913,63 @@ export function formatTelefoneBR(raw?: string): string {
   return raw.trim();
 }
 
+/** Serializa os dados sem as credenciais da nuvem, que pertencem só a cada aparelho. */
 export function exportJSON(state: AppState): string {
-  return JSON.stringify(state, null, 2);
+  const { byobSync: _credenciais, ...dados } = state;
+  return JSON.stringify(dados, null, 2);
+}
+
+/** Cópia para guardar ou enviar a alguém: além das credenciais, remove os PINs de acesso. */
+export function exportarCopiaCompartilhavel(state: AppState): string {
+  const {
+    pinSecretaria: _ps,
+    pinProfessores: _pp,
+    updatedAt: _u, // sem data, a ausência dos PINs não é lida como remoção ao mesclar
+    ...igreja
+  } = state.igreja;
+  return exportJSON({ ...state, igreja });
+}
+
+/**
+ * Aplica um backup mantendo a conexão de nuvem e os PINs deste aparelho.
+ * Com a nuvem ativa, os itens restaurados recebem data atual; do contrário a próxima
+ * sincronização traria de volta as versões que o usuário acabou de desfazer.
+ */
+export function aplicarRestauracao(atual: AppState, backup: AppState): AppState {
+  const next: AppState = {
+    ...backup,
+    byobSync: atual.byobSync,
+    igreja: {
+      ...backup.igreja,
+      pinSecretaria: backup.igreja.pinSecretaria ?? atual.igreja.pinSecretaria,
+      pinProfessores: backup.igreja.pinProfessores ?? atual.igreja.pinProfessores,
+    },
+  };
+  if (atual.byobSync?.provider !== 'turso') return next;
+
+  const agora = new Date().toISOString();
+  const renovar = <T extends object>(lista: T[]): T[] =>
+    lista.map((i) => ({ ...i, updatedAt: agora }));
+  return {
+    ...next,
+    igreja: { ...next.igreja, updatedAt: agora },
+    trimestres: renovar(next.trimestres),
+    classes: renovar(next.classes),
+    pessoas: renovar(next.pessoas),
+    catalogo: renovar(next.catalogo),
+    pedidos: next.pedidos.map((p) => ({ ...p, atualizadoEm: agora })),
+    chamadas: renovar(next.chamadas),
+    ofertas: renovar(next.ofertas),
+    movimentacoes: renovar(next.movimentacoes),
+    equipe: renovar(next.equipe),
+  };
 }
 
 export function importJSON(
   text: string,
-): { success: true; state: AppState } | { success: false; error: string } {
+):
+  | { success: true; state: AppState; geradoEm: string }
+  | { success: false; error: string } {
   try {
     const parsed = JSON.parse(text);
     if (!parsed || typeof parsed !== 'object') {
@@ -867,9 +982,30 @@ export function importJSON(
       };
     }
 
+    const listas = [
+      'trimestres',
+      'classes',
+      'pessoas',
+      'catalogo',
+      'pedidos',
+      'chamadas',
+      'ofertas',
+      'movimentacoes',
+      'equipe',
+    ];
+    const corrompida = listas.find(
+      (nome) => Array.isArray(parsed[nome]) && !parsed[nome].every(ehRegistroValido),
+    );
+    if (corrompida) {
+      return { success: false, error: `Arquivo corrompido: há itens inválidos em "${corrompida}".` };
+    }
+
     const state = migrateState(parsed);
+    // Um arquivo nunca define para qual servidor este aparelho envia os dados.
+    delete state.byobSync;
     state.updatedAt = new Date().toISOString();
-    return { success: true, state };
+    const geradoEm = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '';
+    return { success: true, state, geradoEm };
   } catch (err) {
     return {
       success: false,
